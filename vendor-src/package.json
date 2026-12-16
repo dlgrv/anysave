@@ -1,0 +1,11 @@
+{
+  "name": "anysave-mux",
+  "private": true,
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "mediabunny": "1.66.8"
+  }
+}

@@ -1,0 +1,99 @@
+button.zen-save {
+  --anysave-target: 44px;
+  --anysave-disc: 34px;
+  --anysave-icon: 20px;
+  --anysave-stroke: 2;
+  --anysave-inset: 6px;
+  --anysave-gap: 6px;
+  --anysave-layer: 10;
+  --anysave-ink: #fff;
+  --anysave-surface: rgb(0 0 0 / 68%);
+  --anysave-surface-hover: rgb(0 0 0 / 86%);
+  --anysave-surface-error: #99293c;
+  --anysave-rim: inset 0 0 0 1px rgb(255 255 255 / 16%);
+  --anysave-focus: 0 0 0 2px var(--anysave-ink), 0 0 0 4px #000;
+  --anysave-press-duration: 120ms;
+  --anysave-press-scale: 0.97;
+  --anysave-spin-duration: 800ms;
+
+  all: unset;
+  position: absolute;
+  bottom: var(--anysave-inset);
+  left: var(--anysave-inset);
+  z-index: var(--anysave-layer);
+  width: var(--anysave-target);
+  height: var(--anysave-target);
+  display: grid;
+  place-items: center;
+  color: var(--anysave-ink);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+@media (hover: hover) {
+  :not(:hover) > button.zen-save:not(:focus-visible) {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+button.zen-save::before,
+button.zen-save svg {
+  grid-area: 1 / 1;
+  pointer-events: none;
+}
+
+button.zen-save::before {
+  content: '';
+  width: var(--anysave-disc);
+  height: var(--anysave-disc);
+  border-radius: 50%;
+  background: var(--anysave-surface);
+  box-shadow: var(--anysave-rim);
+}
+
+button.zen-save svg {
+  width: var(--anysave-icon);
+  height: var(--anysave-icon);
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: var(--anysave-stroke);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+button.zen-save:hover::before {
+  background: var(--anysave-surface-hover);
+}
+
+button.zen-save:focus-visible::before {
+  box-shadow: var(--anysave-focus);
+}
+
+button.zen-save[data-state='error']::before {
+  background: var(--anysave-surface-error);
+}
+
+button.zen-save[data-state='busy'] {
+  cursor: progress;
+}
+
+@keyframes zen-save-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  button.zen-save {
+    transition: transform var(--anysave-press-duration) ease-out;
+  }
+
+  button.zen-save:active {
+    transform: scale(var(--anysave-press-scale));
+  }
+
+  button.zen-save[data-state='busy'] svg {
+    animation: zen-save-spin var(--anysave-spin-duration) linear infinite;
+  }
+}

@@ -1,0 +1,21 @@
+name: Feature request
+description: Suggest a change to anysave.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use a fictional example. Leave out private media, account details and signed URLs.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe the page, the media and what gets in your way today.
+    validations:
+      required: true
+  - type: textarea
+    id: request
+    attributes:
+      label: What should anysave do instead?
+      description: Give an example of the action you would take and the result you would expect.
+    validations:
+      required: true

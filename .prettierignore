@@ -1,0 +1,7 @@
+extension/vendor/
+**/package-lock.json
+build/
+dist/
+brand/
+.venv/
+.ruff_cache/

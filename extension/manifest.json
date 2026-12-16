@@ -1,0 +1,68 @@
+{
+  "manifest_version": 3,
+  "name": "anysave",
+  "version": "0.5.1",
+  "author": "dlgrv",
+  "icons": {
+    "16": "assets/anysave.svg",
+    "32": "assets/anysave.svg",
+    "48": "assets/anysave.svg",
+    "96": "assets/anysave.svg",
+    "128": "assets/anysave.svg"
+  },
+  "description": "Save Instagram, TikTok and Threads photos and videos at the best available quality without re-encoding.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "zensave@dlgrv.com",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": ["browsingActivity", "websiteContent"]
+      }
+    }
+  },
+  "permissions": ["downloads", "cookies"],
+  "background": {
+    "scripts": [
+      "shared/media.js",
+      "sites/tiktok/tiktok-media.js",
+      "vendor/mux.js",
+      "background/background.js"
+    ]
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.instagram.com/*", "https://instagram.com/*"],
+      "js": [
+        "shared/media.js",
+        "sites/instagram/stories.js",
+        "ui/button.js",
+        "sites/instagram/instagram.js",
+        "ui/overlay.js"
+      ],
+      "css": ["ui/button.css"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://www.tiktok.com/*", "https://tiktok.com/*"],
+      "js": [
+        "sites/tiktok/tiktok-media.js",
+        "ui/button.js",
+        "sites/tiktok/tiktok.js",
+        "ui/overlay.js"
+      ],
+      "css": ["ui/button.css"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www.threads.com/*",
+        "https://threads.com/*",
+        "https://www.threads.net/*",
+        "https://threads.net/*"
+      ],
+      "js": ["shared/media.js", "ui/button.js", "sites/threads/threads.js", "ui/overlay.js"],
+      "css": ["ui/button.css"],
+      "run_at": "document_idle"
+    }
+  ]
+}

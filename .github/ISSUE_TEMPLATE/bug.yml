@@ -1,0 +1,28 @@
+name: Bug report
+description: Report a problem with anysave.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This report is public. Leave out account names, private media, signed URLs, cookies and tokens. For vulnerabilities, follow SECURITY.md instead.
+  - type: input
+    id: environment
+    attributes:
+      label: anysave version, browser version and operating system
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the site, page type and media you selected. A post link is not required.
+      placeholder: Open an Instagram carousel, select the second slide and click the download arrow.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Expected and actual results
+      description: What did the button show? What appeared in the browser’s download list?
+    validations:
+      required: true

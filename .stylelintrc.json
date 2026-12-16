@@ -1,0 +1,17 @@
+{
+  "extends": "stylelint-config-standard",
+  "ignoreFiles": ["build/**", "dist/**", ".venv/**", "extension/vendor/**"],
+  "plugins": ["./scripts/no-css-comments.mjs"],
+  "rules": {
+    "anysave/no-comments": true,
+    "custom-property-pattern": "^anysave(-[a-z0-9]+)+$",
+    "value-type-custom-property-required-list": [
+      ["length", "percentage", "flex", "time", "angle", "color", "integer", "number"],
+      { "ignoreValues": ["0", "1", "50%", "1turn", "currentcolor"] }
+    ],
+    "declaration-no-important": true,
+    "selector-max-id": 0,
+    "selector-max-specificity": "0,3,2",
+    "max-nesting-depth": 2
+  }
+}

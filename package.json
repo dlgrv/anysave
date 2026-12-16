@@ -1,0 +1,27 @@
+{
+  "name": "anysave",
+  "private": true,
+  "engines": {
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
+  },
+  "scripts": {
+    "build": "python3 scripts/build.py",
+    "lint": "eslint . --max-warnings 0 && stylelint '**/*.css' --ignore-disables --max-warnings 0 && uv run --locked ruff check . && uv run --locked python scripts/no_python_comments.py",
+    "format": "prettier --write . && stylelint 'extension/**/*.css' --fix && uv run --locked ruff format .",
+    "format:check": "prettier --check . && uv run --locked ruff format --check .",
+    "test": "node --test tests/unit/*.test.cjs && uv run --locked python -m unittest discover -s tests/unit",
+    "test:firefox": "npm run build && uv run --locked python tests/firefox/quality.py && uv run --locked python tests/firefox/zen.py --states && uv run --locked python tests/firefox/layout.py && uv run --locked python tests/firefox/download.py",
+    "check": "npm run lint && npm run format:check && npm test && npm run build",
+    "check:vendor": "node scripts/check-vendor.mjs",
+    "release": "npm run check && npm run test:firefox && uv run --locked python scripts/release.py"
+  },
+  "devDependencies": {
+    "@csstools/css-tokenizer": "4.0.3",
+    "@eslint/js": "10.0.1",
+    "eslint": "10.17.0",
+    "globals": "17.15.0",
+    "prettier": "3.10.3",
+    "stylelint": "18.2.0",
+    "stylelint-config-standard": "41.1.0"
+  }
+}

@@ -1,0 +1,17 @@
+.DS_Store
+node_modules/
+__pycache__/
+*.pyc
+/build/
+.ruff_cache/
+.venv/
+/dist/
+/web-ext-artifacts/
+/brand/anysave-logo.zip
+/brand/preview.png
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.xpi
