@@ -15,8 +15,6 @@ Save photos and videos from Instagram, TikTok and Threads in desktop Firefox or 
 2. In a carousel, select the slide you want first. A grid tile saves the first item.
 3. Click the arrow or press Enter. A check mark means the browser accepted the download. Check the browser’s downloads list for progress. If an exclamation mark appears, click again to retry.
 
-[![Demo: the download arrow on a sample photo](brand/amo/download.png)](brand/amo/states.png)
-
 ## Install locally
 
 This is a development install for Firefox 140+ on desktop and compatible Zen versions. An unsigned build only lasts until the browser restarts.
