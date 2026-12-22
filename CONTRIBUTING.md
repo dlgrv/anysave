@@ -12,7 +12,7 @@ uv sync --locked
 npm run check && npm run check:vendor
 ```
 
-For browser changes, run `npm run test:firefox` with geckodriver and desktop Firefox or Zen installed. Set `ZEN_BIN` to the browser executable if needed.
+For browser changes, run `npm run test:firefox` with geckodriver and desktop Firefox or Zen installed. Set `ZEN_BIN` to the browser executable if needed. Run `npm run test:chrome` with OpenSSL, `CHROME_BIN` pointing to Chrome for Testing 148+ and `CHROMEDRIVER` pointing to its matching driver. Both suites use temporary profiles and synthetic posts.
 
 ## Pull requests
 

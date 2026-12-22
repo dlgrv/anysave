@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "anysave",
-  "version": "0.5.1",
+  "version": "0.6.3",
   "author": "dlgrv",
   "icons": {
     "16": "assets/anysave.svg",
@@ -10,7 +10,7 @@
     "96": "assets/anysave.svg",
     "128": "assets/anysave.svg"
   },
-  "description": "Save Instagram, TikTok and Threads photos and videos at the best available quality without re-encoding.",
+  "description": "Save photos and videos from Instagram, TikTok, Threads and Pinterest without re-encoding.",
   "browser_specific_settings": {
     "gecko": {
       "id": "zensave@dlgrv.com",
@@ -24,9 +24,11 @@
   "background": {
     "scripts": [
       "shared/media.js",
+      "sites/pinterest/pinterest-media.js",
       "sites/tiktok/tiktok-media.js",
       "vendor/mux.js",
-      "background/background.js"
+      "background/background.js",
+      "background/firefox.js"
     ]
   },
   "content_scripts": [
@@ -35,6 +37,7 @@
       "js": [
         "shared/media.js",
         "sites/instagram/stories.js",
+        "shared/download.js",
         "ui/button.js",
         "sites/instagram/instagram.js",
         "ui/overlay.js"
@@ -46,6 +49,7 @@
       "matches": ["https://www.tiktok.com/*", "https://tiktok.com/*"],
       "js": [
         "sites/tiktok/tiktok-media.js",
+        "shared/download.js",
         "ui/button.js",
         "sites/tiktok/tiktok.js",
         "ui/overlay.js"
@@ -60,7 +64,25 @@
         "https://www.threads.net/*",
         "https://threads.net/*"
       ],
-      "js": ["shared/media.js", "ui/button.js", "sites/threads/threads.js", "ui/overlay.js"],
+      "js": [
+        "shared/media.js",
+        "shared/download.js",
+        "ui/button.js",
+        "sites/threads/threads.js",
+        "ui/overlay.js"
+      ],
+      "css": ["ui/button.css"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://www.pinterest.com/*", "https://pinterest.com/*"],
+      "js": [
+        "sites/pinterest/pinterest-media.js",
+        "shared/download.js",
+        "ui/button.js",
+        "sites/pinterest/pinterest.js",
+        "ui/overlay.js"
+      ],
       "css": ["ui/button.css"],
       "run_at": "document_idle"
     }

@@ -98,7 +98,7 @@ function overlayLayout(frame) {
 
 async function downloadMedia(media) {
   const path = threadPost(media)
-  if (!path) throw new Error('Missing Threads post')
+  if (!path) throw downloadError('E01', 'Missing Threads post')
   const code = path.split('/').pop()
   const frame = frameFor(media)
   const urls = [media.currentSrc || media.src, media.poster, frame?.querySelector('img')?.src]
@@ -106,26 +106,45 @@ async function downloadMedia(media) {
   const kind = media.tagName === 'VIDEO' ? 'video' : 'auto'
   const records = threadRecords(document, code)
   let match = threadMatch(records, urls)
-  if (path !== threadPath(location.pathname) || !match || !resolveMedia(match.items, kind)) {
+  const current = match && resolveMedia(match.items, kind)
+  const expired = expiredMedia(current)
+  let failure
+  if (path !== threadPath(location.pathname) || !current || expired) {
     try {
       const response = await fetch(location.origin + path, {
         credentials: 'same-origin',
+        cache: 'no-store',
         redirect: 'error',
         headers: { Accept: 'text/html' },
         signal: AbortSignal.timeout(12000),
       })
       if (response.ok) {
         const doc = new DOMParser().parseFromString(await response.text(), 'text/html')
-        records.unshift(...threadRecords(doc, code))
-        match = threadMatch(records, urls)
-      }
+        const fresh = threadRecords(doc, code)
+        if (expired) {
+          const renewed = threadMatch(fresh, urls)
+          if (
+            renewed?.index === match.index &&
+            fresh.some((item) => item.media_type === 8) ===
+              records.some((item) => item.media_type === 8)
+          ) {
+            match.items = [...renewed.items, ...match.items]
+          }
+        } else {
+          records.unshift(...fresh)
+          match = threadMatch(records, urls)
+        }
+      } else if ([401, 403].includes(response.status)) failure = 'E04'
     } catch (error) {
       if (!match && !mediaType(urls[0])) throw error
     }
   }
   if (!match && (records.length || (kind !== 'video' && !media.closest('picture'))))
-    throw new Error('Unknown Threads slide')
-  const selected = await bestAvailable([...(match?.items || []), displayed], kind, measure)
-  if (!selected) throw new Error('No matching Threads media')
-  await browser.runtime.sendMessage({ ...selected, code, index: match?.index ?? 0 })
+    throw downloadError(records.length ? 'E02' : failure || 'E02', 'Unknown Threads slide')
+  if (expired && failure) throw downloadError(failure)
+  const items = [...(match?.items || [])]
+  if (!expired) items.push(displayed)
+  const selected = await bestAvailable(items, kind, measure)
+  if (!selected) throw downloadError(failure || 'E01', 'No matching Threads media')
+  await requestDownload({ ...selected, code, index: match?.index ?? 0 })
 }

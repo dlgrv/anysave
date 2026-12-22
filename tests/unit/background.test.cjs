@@ -53,19 +53,28 @@ function background(muxTracks) {
 
 const send = background()
 for (const { matches, js } of manifest.content_scripts) {
-  const site = ['Instagram', 'Threads', 'TikTok'].find((name) => {
+  const site = ['Instagram', 'Threads', 'TikTok', 'Pinterest'].find((name) => {
     const slug = name.toLowerCase()
     return js.includes(`sites/${slug}/${slug}.js`)
   })
   for (const match of matches) {
     test(`Background: route ${match} to ${site}`, async () => {
-      const url = match.replace('*', 'post')
+      const pinterest = site === 'Pinterest'
+      const url = match.replace('*', pinterest ? 'pin/987654321012345678/' : 'post')
       const tiktok = site === 'TikTok'
-      const result = await send(tiktok ? clip : photo, { ...sender, url })
+      const pin = {
+        url: 'https://i.pinimg.com/originals/photo.jpg',
+        code: '987654321012345678',
+        index: 0,
+      }
+      const result = await send(tiktok ? clip : pinterest ? pin : photo, { ...sender, url })
       assert.equal(result.incognito, false)
       if (tiktok) {
         assert.equal(result.filename, 'TikTok-6718335390845095173-2.mp4')
         assert.equal(await result.blob.text(), await clip.blob.text())
+      } else if (pinterest) {
+        assert.equal(result.filename, 'Pinterest-987654321012345678.jpg')
+        assert.equal(result.url, pin.url)
       } else {
         assert.equal(result.filename, `${site}-abc.jpg`)
         assert.equal(result.url, photo.url)
@@ -73,6 +82,42 @@ for (const { matches, js } of manifest.content_scripts) {
     })
   }
 }
+
+test('Background: download a direct Pinterest MP4 without invoking the track merger', async () => {
+  const url = 'https://v1.pinimg.com/videos/mc/720p/pin.mp4'
+  const code = '987654321012345678'
+  const result = await send(
+    { url, code, index: 0 },
+    { ...sender, url: `https://www.pinterest.com/pin/my-pin--${code}/` },
+  )
+  assert.equal(result.url, url)
+  assert.equal(result.filename, 'Pinterest-987654321012345678.mp4')
+})
+
+test('Background: keep Pinterest download URLs inside the matching pin and CDN', async () => {
+  const code = '987654321012345678'
+  const source = { ...sender, url: `https://www.pinterest.com/pin/${code}/` }
+  const url = 'https://i.pinimg.com/originals/photo.jpg'
+  const pin = { url, code, index: 0 }
+  for (const fields of [
+    { url: 'https://i.pinimg.com.example.org/photo.jpg' },
+    { url: 'https://foo@i.pinimg.com/photo.jpg' },
+    { url: 'https://i.pinimg.com:8080/photo.jpg' },
+    { url: 'https://i.pinimg.com/photo.mp4' },
+    { url: 'https://v1.pinimg.com/photo.jpg' },
+    { url: 'https://s.fbcdn.net/photo.jpg' },
+    { url: 'https://v1.pinimg.com/playlist.m3u8' },
+    { code: '987654321012345679' },
+    { index: 1 },
+    { audio: 'https://v1.pinimg.com/clip.mp4' },
+  ])
+    await assert.rejects(send({ ...pin, ...fields }, source), /Invalid Pinterest media/)
+  await assert.rejects(
+    send(pin, { ...source, url: 'https://www.pinterest.com/' }),
+    /Invalid Pinterest media/,
+  )
+  await assert.rejects(send(pin, sender), /Invalid media/)
+})
 
 test('Background: preserve private mode and number slides from one on a bare HTTPS origin', async () => {
   const result = await send(
@@ -143,5 +188,6 @@ test('Background: only fall back to a trusted MP4 on merge failure', async () =>
   const result = await merge(tracks, sender)
   assert.equal(result.url, tracks.fallback)
   assert.equal(result.filename, 'Instagram-abc.mp4')
-  await assert.rejects(merge({ ...tracks, fallback: photo.url }, sender), /Merge failed/)
+  const failed = await merge({ ...tracks, fallback: photo.url }, sender)
+  assert.equal(failed.error, 'E05')
 })

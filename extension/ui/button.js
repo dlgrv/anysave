@@ -7,8 +7,19 @@ const states = {
   error: ['Download unavailable. Click to retry', 'M12 4v10m0 5v.2'],
 }
 
-function setButtonState(button, state) {
-  const [label, path] = states[state]
+const problems = {
+  E01: 'Media unavailable. Click to retry.',
+  E02: 'Cannot identify the slide. Open it and retry.',
+  E03: 'Media link expired or missing. Reload the page.',
+  E04: 'Access denied. Check your access on the site.',
+  E05: 'Could not combine video and audio. Click to retry.',
+  E06: 'Download not confirmed. Check browser downloads.',
+  E07: 'Extension disconnected. Reload the page.',
+}
+
+function setButtonState(button, state, code) {
+  const [description, path] = states[state]
+  const label = code ? `${code}: ${problems[code]}` : description
   button.title = label
   button.dataset.state = state
   button.setAttribute('aria-label', label)
@@ -41,8 +52,8 @@ function saveButton(download) {
     try {
       await download()
       setButtonState(button, 'started')
-    } catch {
-      setButtonState(button, 'error')
+    } catch (error) {
+      setButtonState(button, 'error', Object.hasOwn(problems, error?.code) ? error.code : 'E01')
     }
     timer = setTimeout(
       () => setButtonState(button, 'idle'),

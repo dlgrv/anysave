@@ -30,9 +30,7 @@ path = "/@scout2015/video/" + code
 
 
 def fixture_background(source):
-    pattern = (
-        r"browser\.runtime\.onMessage\.addListener\(\s*async\s*\(message,\s*sender\)\s*=>\s*\{"
-    )
+    pattern = r"async function download\(message, sender\) \{"
     patched, count = re.subn(
         pattern, r'\g<0>\n  sender = {...sender, url: "https://www.tiktok.com/"};\n', source
     )

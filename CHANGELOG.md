@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.6.3
+
+- Keep the selected Instagram carousel slide when a partial post and a complete album use different signed links for the same photo.
+- Use the best available DASH track when a higher-quality link has expired.
+
+## 0.6.2
+
+- Save the current photo or video in the TikTok Stories viewer when a direct media URL or matching post metadata is available.
+- Save images and direct MP4 videos from public Pinterest pin detail pages without re-encoding.
+
+## 0.6.1
+
+- Remove inactive download buttons when the browser injects the updated extension into an open tab. Test downloads before a reload, after a reload and after restarting Firefox or Zen and reinstalling the temporary extension.
+- Refresh expired Instagram and Threads post links and retry failed TikTok sources once when the original media can still be identified. Do not resubmit a browser download after cancellation or an uncertain response.
+- Show a local error code and recovery advice in the button tooltip and accessible name.
+- Distinguish Reels feed positions from slide numbers and match the selected photo across partial carousel records.
+
+## 0.6.0
+
+- Add a Chrome 148+ package alongside the Firefox and Zen build. Both use the same download button, media selection and track merging.
+- Keep Chrome downloads in the browser without requesting cookie access. Firefox downloads still use the original tab’s container.
+- Test the Chrome package with local copies of synthetic posts, including split audio and video, fallback and error cases.
+
 ## 0.5.1
 
 - Match the selected carousel slide before comparing quality. Avoid using a shared poster, an unrelated caption link or an incomplete list of slides to pick a different file.

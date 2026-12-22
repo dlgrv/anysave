@@ -8,9 +8,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile, ZipInfo
 
+from build import CHROME, FIREFOX, package_files
+
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
-BUILD = Path("build/anysave.xpi")
 SOURCES = (
     ".gitignore",
     ".prettierignore",
@@ -37,6 +38,7 @@ SOURCES = (
     "scripts/no-css-comments.mjs",
     "scripts/no_python_comments.py",
     "scripts/release.py",
+    "tests/loopback.py",
     "uv.lock",
     "vendor-src/build.mjs",
     "vendor-src/mux.mjs",
@@ -58,47 +60,51 @@ def copy_source(snapshot, name):
 def copy_sources(snapshot, manifest):
     for name in SOURCES:
         copy_source(snapshot, name)
-    for pattern in ("tests/firefox/*.py", "tests/unit/*.test.cjs", "tests/unit/test_*.py"):
+    for pattern in (
+        "tests/firefox/*.py",
+        "tests/chrome/*.py",
+        "tests/unit/*.test.cjs",
+        "tests/unit/test_*.py",
+    ):
         for path in ROOT.glob(pattern):
             if not path.is_symlink() and not path.name.startswith("."):
                 copy_source(snapshot, path.relative_to(ROOT))
-    files = {
-        "vendor/MUX-LICENSE.txt",
-        *manifest["icons"].values(),
-        *manifest["background"]["scripts"],
-    }
-    for group in manifest["content_scripts"]:
-        files.update(group["js"], group["css"])
-    for name in files:
+    firefox, chrome = package_files(manifest)
+    for name in firefox | chrome:
         if Path(name).is_absolute() or ".." in Path(name).parts:
             raise ValueError(f"Invalid extension file: {name}")
         copy_source(snapshot, Path("extension") / name)
 
 
-def verify_build(staged):
-    local = ROOT / BUILD
+def verify_build(snapshot, package):
+    local = ROOT / package
     if local.resolve() != local:
-        raise ValueError(f"Invalid local build: {BUILD}")
+        raise ValueError(f"Invalid local build: {package}")
     if local.exists():
-        with ZipFile(local) as tested, ZipFile(staged) as built:
+        with ZipFile(local) as tested, ZipFile(snapshot / package) as built:
             if sorted(tested.namelist()) != sorted(built.namelist()) or any(
                 tested.read(name) != built.read(name) for name in built.namelist()
             ):
-                raise ValueError(f"Release differs from {BUILD}; rebuild and test again")
+                raise ValueError(f"Release differs from {package}; rebuild and test again")
 
 
-def publish(staged, xpi, archive):
+def publish(artifacts):
     DIST.mkdir(exist_ok=True)
     directory = os.open(DIST, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    linked = []
     try:
-        os.link(staged, xpi.name, dst_dir_fd=directory)
-        try:
-            os.link(archive, archive.name, dst_dir_fd=directory)
-        except OSError:
-            published = os.stat(xpi.name, dir_fd=directory, follow_symlinks=False)
-            if os.path.samestat(published, staged.stat()):
-                os.unlink(xpi.name, dir_fd=directory)
-            raise
+        for staged, target in artifacts:
+            os.link(staged, target.name, dst_dir_fd=directory)
+            linked.append((staged, target))
+    except OSError:
+        for staged, target in reversed(linked):
+            try:
+                published = os.stat(target.name, dir_fd=directory, follow_symlinks=False)
+                if os.path.samestat(published, staged.stat()):
+                    os.unlink(target.name, dir_fd=directory)
+            except FileNotFoundError:
+                continue
+        raise
     finally:
         os.close(directory)
 
@@ -110,28 +116,30 @@ def release():
         version = manifest.get("version")
         if not isinstance(version, str) or not re.fullmatch(r"[0-9]+(?:\.[0-9]+){0,3}", version):
             raise ValueError("Invalid manifest version")
-        xpi = DIST / f"anysave-{version}.xpi"
-        source = DIST / f"anysave-{version}-source.zip"
+        archive = Path(temp) / f"anysave-{version}-source.zip"
+        artifacts = (
+            (snapshot / FIREFOX, DIST / f"anysave-{version}.xpi"),
+            (snapshot / CHROME, DIST / f"anysave-{version}-chrome.zip"),
+            (archive, DIST / archive.name),
+        )
         if DIST.is_symlink():
             raise ValueError("Refusing symlinked dist directory")
-        for path in (xpi, source):
+        for _, path in artifacts:
             if path.exists() or path.is_symlink():
                 raise FileExistsError(f"Refusing to overwrite {path.name}")
 
         copy_sources(snapshot, manifest)
         subprocess.run(["node", "scripts/check-vendor.mjs"], cwd=snapshot, check=True)
-        archive = Path(temp) / source.name
         with ZipFile(archive, "x") as output:
             for path in sorted(snapshot.rglob("*")):
                 if path.is_file():
                     info = ZipInfo(path.relative_to(temp).as_posix())
                     output.writestr(info, path.read_bytes(), compress_type=ZIP_DEFLATED)
         subprocess.run([sys.executable, "scripts/build.py"], cwd=snapshot, check=True)
-        staged = snapshot / BUILD
-        verify_build(staged)
-
-        publish(staged, xpi, archive)
-        print(f"Released {xpi.name} and {source.name}")
+        verify_build(snapshot, FIREFOX)
+        verify_build(snapshot, CHROME)
+        publish(artifacts)
+        print("Released " + ", ".join(path.name for _, path in artifacts))
 
 
 if __name__ == "__main__":

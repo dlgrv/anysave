@@ -104,7 +104,7 @@ def check_scroll_handoff():
         requests = d.execute_script("return window.requests")
         assert (actual, requests) == (state, 1), (state, actual, requests)
         if state == "busy":
-            d.execute_script("window.complete()")
+            d.execute_script("window.complete(1)")
     d.execute_script("window.scrollTo(0, innerHeight)")
     wait.until(lambda w: not w.find_elements(*selector))
     d.execute_script("""

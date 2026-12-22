@@ -3,7 +3,7 @@
 ## Listing fields
 
 - Name: anysave
-- Requested slug: anysave (subject to availability)
+- Listing: https://addons.mozilla.org/firefox/addon/anysave/
 - Author: dlgrv
 - Channel: Listed on addons.mozilla.org
 - Platform: Firefox desktop 140+, not Android
@@ -16,11 +16,11 @@
 
 ## Summary
 
-Save photos and videos from Instagram, TikTok and Threads without re-encoding or an external download service.
+Save photos and videos from Instagram, TikTok, Threads and Pinterest without re-encoding.
 
 ## Description
 
-Hover over a photo or video on Instagram, TikTok or Threads. Click the arrow in the lower-left corner to save it, or focus the button with Tab and press Enter. To save a particular slide, open the carousel and select that slide first.
+Hover over a photo or video on Instagram, TikTok, Threads or an open public Pinterest pin. Click the arrow in the lower-left corner to save it, or focus the button with Tab and press Enter. To save a particular slide, open the carousel and select that slide first.
 
 anysave looks for the highest-quality version it can identify. When compatible audio and video tracks are separate, it combines them in your browser without re-encoding. The site may not provide the original file.
 
@@ -28,21 +28,24 @@ A check mark means Firefox accepted the download. Open Downloads to see progress
 
 When you choose Download, anysave requests the post or media from the site and its media servers. These requests may include post IDs, media URLs and applicable browser cookies. The cookies permission keeps downloads in the same Firefox container as the original tab. anysave does not read cookie values. No data goes to the developer. There is no analytics service or external downloader.
 
-Some posts require a signed-in session. Stories, Highlights, TikTok photos and grid downloads are experimental. Live streams, direct messages and encrypted media are not supported. Only save content you have permission to download.
+Some posts require a signed-in session. Stories, Highlights, TikTok photos and grid downloads are experimental. Pinterest video support requires a direct MP4. Live streams, direct messages and encrypted media are not supported. Only save content you have permission to download.
 
-This independent extension is not affiliated with Instagram, TikTok, Threads or Mozilla.
+This independent extension is not affiliated with Instagram, TikTok, Threads, Pinterest or Mozilla.
 
 ## Artwork and captions
 
 - [Icon](brand/amo/icon.png): 128 × 128, transparent PNG.
 - [Download](brand/amo/download.png): Hover over a photo or video, then click the download button.
-- [States](brand/amo/states.png): Check when the download starts and when to retry.
+- [States](brand/amo/states.png): Follow the download from the first click to the check mark.
+- [Carousel](brand/amo/carousel.png): Choose a slide and save only that item.
+- [Video](brand/amo/video.png): Combine compatible audio and video tracks without re-encoding.
+- [Privacy](brand/amo/privacy.png): Download directly from the site or its media servers.
 
-The screenshots use the extension’s actual controls on original demo artwork, not private accounts or live posts.
+The previews use enlarged extension controls in mock posts, not live accounts. Photos from [Unsplash](https://unsplash.com/license): [lake](https://images.unsplash.com/photo-1470770841072-f978cf4d019e), [boat](https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1), [road](https://images.unsplash.com/photo-1500530855697-b586d89ba3ee), [mountains](https://images.unsplash.com/photo-1464822759023-fed622ff2c3b), [sunrise](https://images.unsplash.com/photo-1470252649378-9c29740c9fa8).
 
 ## Reviewer notes
 
-The ID `zensave@dlgrv.com` is retained from the original development builds. There is no toolbar popup. Allow site access, reload the tab and open a public photo or video you are allowed to save on www.instagram.com, www.tiktok.com or www.threads.com. Hover over the media and click the arrow. Check the Firefox downloads list for the file. For a carousel, navigate to a different slide before clicking. Sites may show login or verification prompts. anysave does not bypass them.
+The ID `zensave@dlgrv.com` is retained from the original development builds. There is no toolbar popup. Allow site access, reload the tab and open a public photo or video you are allowed to save on www.instagram.com, www.tiktok.com, www.threads.com or www.pinterest.com. Hover over the media and click the arrow. Check the Firefox downloads list for the file. For a carousel, navigate to a different slide before clicking. Sites may show login or verification prompts. anysave does not bypass them.
 
 The `downloads` permission starts the requested transfer. Firefox requires `cookies` for the `cookieStoreId` option of `downloads.download`. The extension passes the sending tab’s store ID to preserve container isolation. It never reads or writes cookie values. Content scripts match only the supported sites. The required data categories cover the selected post identifiers and request information sent back to the site or its media hosts. The browser may attach applicable cookies. No developer endpoint, tracking or remote executable code is involved.
 

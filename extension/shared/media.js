@@ -132,7 +132,7 @@ function candidates(items, kind) {
   }
   const split = tracks
     .filter((t) => t.audio || items.some((i) => i.has_audio === false))
-    .sort(quality)[0]
+    .sort(quality)
   const unique = new Map()
   for (const file of direct.sort(quality)) {
     if (!unique.has(file.url)) unique.set(file.url, file)
@@ -140,7 +140,7 @@ function candidates(items, kind) {
   return { direct: [...unique.values()], split }
 }
 
-function choose({ direct, split }) {
+function choose({ direct, split: [split] }) {
   const full = direct.sort(quality)[0]
   if (split && (!full || quality(split, full) < 0))
     return { url: split.url, audio: split.audio, fallback: full?.url }
@@ -151,9 +151,22 @@ function resolveMedia(items, kind) {
   return choose(candidates(items, kind))
 }
 
+function expiredMedia(file) {
+  return [file?.url, file?.audio].some((url) => {
+    if (!url) return false
+    const expiry = new URL(url).searchParams.get('oe')
+    return /^[\da-f]{8}$/i.test(expiry) && parseInt(expiry, 16) * 1000 <= Date.now()
+  })
+}
+
 async function bestAvailable(items, kind, getDimensions) {
   const options = candidates(items, kind)
-  if (options.direct.length > 1 || options.split) {
+  const hadCandidates = options.direct.length || options.split.length
+  options.direct = options.direct.filter((file) => !expiredMedia(file))
+  options.split = options.split.filter((file) => !expiredMedia(file))
+  if (hadCandidates && !options.direct.length && !options.split.length)
+    throw Object.assign(new Error('Expired media'), { code: 'E03' })
+  if (options.direct.length > 1 || options.split.length) {
     const unknown = options.direct.filter((file) => !file.width || !file.height)
     await Promise.all(
       unknown.map(async (file) => {

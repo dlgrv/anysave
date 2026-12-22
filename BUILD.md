@@ -1,4 +1,4 @@
-# Reproduce the unsigned Firefox package
+# Reproduce the Firefox and Chrome packages
 
 Unpack the source ZIP and run these commands from `anysave/`, the directory containing this file. Use a POSIX shell, Node.js 22.23.1, npm 10.9.8 and Python 3.11+ (no Python dependencies). The first command group downloads locked packages from the public npm registry. No account, signing keys, browser, global npm tools or other services are needed.
 
@@ -9,7 +9,9 @@ Unpack the source ZIP and run these commands from `anysave/`, the directory cont
 
 The first step **replaces** both generated files in `extension/vendor/`. It does not use the bundled copy as input. The entry point is `vendor-src/mux.mjs`; `vendor-src/build.mjs` bundles it with [Mediabunny 1.66.8](https://registry.npmjs.org/mediabunny/-/mediabunny-1.66.8.tgz) using esbuild 0.28.2. The result is a minified classic script for the background context. The accompanying license includes the upstream URL and MPL-2.0 text. Only this script is bundled. See the [upstream project](https://github.com/Vanilagy/mediabunny) and `vendor-src/package-lock.json` for provenance and integrity hashes.
 
-The Python step packages the manifest, referenced scripts, stylesheet, icon and library notice under `build/anysave.xpi`. It sorts the paths and uses fixed ZIP timestamps. The submitted XPI is unsigned. To compare it with a rebuild, compare the uncompressed contents, not ZIP compression metadata or a Mozilla signature:
+The Python step writes `build/anysave.xpi` for Firefox and Zen and `build/anysave-chrome.zip` for Chrome. Both use the version and content scripts in `extension/manifest.json`. The Chrome build replaces Firefox settings, icons and background scripts with Chrome permissions, PNG icons, a service worker and an offscreen document. Chrome 148+ supports sending local media blobs using structured cloning.
+
+Both packages use sorted paths and fixed ZIP timestamps. To compare a submission with a rebuild, compare the uncompressed contents, not ZIP metadata or a store signature. For Chrome, substitute the submitted ZIP and `build/anysave-chrome.zip` below:
 
 ```sh
 python3 - /path/to/submitted.xpi <<'PY'

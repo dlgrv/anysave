@@ -28,6 +28,38 @@ const post = {
 }
 const data = { payload: [{ code: 'other', video_url: movie + '3' }, post] }
 
+test('Meta: only a valid expired signed URL is skipped, never send it to dimension probes', async () => {
+  const old = movie + '&oe=6000FFFF'
+  for (const url of [movie, movie + '&oe=FFFFFFFF', movie + '&oe=invalid', movie + '&oe=0123']) {
+    const chosen = await api.bestAvailable(
+      [
+        {
+          video_versions: [
+            { url: old, width: 1080 },
+            { url, width: 480 },
+          ],
+        },
+      ],
+      'video',
+      async () => assert.fail('unexpected probe'),
+    )
+    assert.equal(chosen.url, url)
+  }
+})
+
+test('Meta: expired 1080p DASH video falls back to 720p without a progressive file', async (t) => {
+  const audio = 'https://video.xx.fbcdn.net/audio.mp4'
+  const old = { url: movie + '&oe=6000FFFF', width: 1920, height: 1080, audio }
+  const lower = { url: movie, width: 1280, height: 720, audio }
+  t.mock.method(api, 'dashTracks', () => [old, lower])
+  const items = [{ video_dash_manifest: '<MPD/>' }]
+  const chosen = await api.bestAvailable(items, 'video')
+  assert.equal(chosen.url, movie)
+  assert.equal(chosen.audio, audio)
+  lower.url += '&oe=6000FFFE'
+  await assert.rejects(api.bestAvailable(items, 'video'), { code: 'E03' })
+})
+
 test('compares every matching record instead of accepting an early preview', () => {
   const preview = {
     code: 'A_B',

@@ -146,6 +146,9 @@ function observe(node) {
   for (const media of node.querySelectorAll('video,img')) observer.observe(media)
 }
 
+for (const stale of document.querySelectorAll('button.zen-save[data-state][aria-live="polite"]')) {
+  stale.remove()
+}
 observe(document.body)
 new MutationObserver((records) => {
   for (const record of records) {

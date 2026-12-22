@@ -2,8 +2,9 @@ import js from '@eslint/js'
 import globals from 'globals'
 
 const adapters = ['frameFor', 'overlayLayout', 'downloadMedia']
-const ranking = ['displayedItem', 'resolveMedia', 'bestAvailable', 'measure']
+const ranking = ['displayedItem', 'resolveMedia', 'bestAvailable', 'measure', 'expiredMedia']
 const tiktok = ['tikCDN', 'tikType']
+const pinterest = ['pinId', 'pinType']
 const stories = ['extraKind', 'extraTarget']
 const unused = { args: 'all', argsIgnorePattern: '^_$', reportUsedIgnorePattern: true }
 
@@ -79,6 +80,8 @@ export default [
   script('sites/threads/threads', [...ranking, 'mediaType'], adapters),
   script('sites/tiktok/tiktok-media', [], tiktok),
   script('sites/tiktok/tiktok', tiktok, adapters),
+  script('sites/pinterest/pinterest-media', [], pinterest),
+  script('sites/pinterest/pinterest', pinterest, adapters),
   {
     files: ['extension/ui/**/*.js'],
     rules: {
@@ -87,5 +90,27 @@ export default [
   },
   script('ui/button', [], ['saveButton']),
   script('ui/overlay', [...adapters, 'saveButton']),
-  script('background/background', [...tiktok, 'mediaType', 'muxTracks']),
+  script('shared/download', [], ['requestDownload', 'downloadError']),
+  script('sites/*/*', ['requestDownload', 'downloadError']),
+  script(
+    'background/background',
+    [
+      ...tiktok,
+      ...pinterest,
+      'mediaType',
+      'muxTracks',
+      'fetchTrack',
+      'save',
+      'blobURL',
+      'releaseBlob',
+    ],
+    ['download'],
+  ),
+  script('background/firefox', ['download'], ['fetchTrack', 'save', 'blobURL', 'releaseBlob']),
+  script(
+    'chrome/worker',
+    ['chrome', 'importScripts', 'download'],
+    ['fetchTrack', 'save', 'blobURL', 'releaseBlob'],
+  ),
+  script('chrome/offscreen', ['chrome']),
 ]

@@ -62,15 +62,44 @@ function tikOptions(item, index) {
   return [...new Set([...versions.flatMap((v) => tikUrls(v.addr)), ...tikUrls(video.downloadAddr)])]
 }
 
+function tikFailure(status) {
+  if (status === 401 || status === 403) return 'E04'
+  if (status === 404 || status === 410) return 'E03'
+  return 'E01'
+}
+
+async function tikPost({ path, id }, previousError) {
+  try {
+    const response = await fetch(location.origin + path, {
+      cache: 'no-store',
+      credentials: 'same-origin',
+      redirect: 'error',
+      signal: AbortSignal.timeout(12000),
+    })
+    if (!response.ok) throw downloadError(tikFailure(response.status), 'Post unavailable')
+    return tikMetadata(new DOMParser().parseFromString(await response.text(), 'text/html'), id)
+  } catch (error) {
+    if (error?.code === 'E03' || error?.code === 'E04') throw error
+    throw previousError ?? downloadError('E01', 'Post unavailable')
+  }
+}
+
+const tikLimit = 16
+
 async function tikFile(urls, kind) {
-  for (const url of urls.filter(tikCDN).slice(0, 16)) {
+  let code = 'E01'
+  for (const url of urls.filter(tikCDN).slice(0, tikLimit)) {
     try {
       const response = await fetch(url, {
         credentials: 'include',
         redirect: 'error',
         signal: AbortSignal.timeout(90000),
       })
-      if (response.status !== 200) continue
+      if (response.status !== 200) {
+        const failure = tikFailure(response.status)
+        if (failure !== 'E01') code = failure
+        continue
+      }
       const blob = await response.blob()
       const type = await tikType(blob)
       if (type && (type === 'mp4') === (kind === 'video')) return { url, blob }
@@ -78,10 +107,22 @@ async function tikFile(urls, kind) {
       continue
     }
   }
-  throw new Error('No playable TikTok media')
+  throw downloadError(code, 'No playable TikTok media')
 }
 
 function tikTarget(media) {
+  if (media.closest('#stories-player')) {
+    const card = media.closest('[id^="media-card-"][data-player-item-id]')
+    const id = card?.dataset.playerItemId
+    if (!/^\d{10,24}$/.test(id)) return null
+    const type = media.tagName === 'VIDEO' ? 'video' : 'photo'
+    if (type === 'photo' && !media.closest('[data-swiper-slide-index]')) return null
+    const author = card
+      .querySelector('[data-e2e="video-author-uniqueid"]')
+      ?.closest('a[href]')?.pathname
+    const path = /^\/@[\w.]+$/.test(author) ? `${author}/${type}/${id}` : null
+    return { id, type, path, card }
+  }
   const tile = tikPath(media.closest('a[href]')?.pathname)
   if (tile) return { ...tile, tile: true }
   const article = media.closest('article')
@@ -113,6 +154,7 @@ function frameFor(media) {
   if (width < 110 || height < 110) return null
   const target = tikTarget(media)
   if (!target) return null
+  if (target.card) return target.card
   if (target.tile) {
     const link = media.closest('a[href]')
     return getComputedStyle(link).position === 'static' ? link.parentElement : link
@@ -170,12 +212,26 @@ function tikSlide(item, direct, slide) {
   const matches = exact.length ? exact : paths
   if (!matches.length || matches.includes(index)) return index
   if (index < 0 && matches.length === 1) return matches[0]
-  throw new Error('Ambiguous TikTok slide')
+  throw downloadError('E02', 'Ambiguous TikTok slide')
+}
+
+function tikRefreshed(item, kind, index, previous, original) {
+  if (Boolean(item.imagePost?.images) !== (kind === 'photo'))
+    throw downloadError('E02', 'Ambiguous TikTok media type')
+  const urls = tikOptions(item, index)
+  if (kind === 'photo') {
+    const paths = new Set(urls.map((url) => new URL(url).pathname))
+    if (!previous.some((url) => paths.has(new URL(url).pathname)))
+      throw downloadError('E02', 'Ambiguous TikTok slide')
+    for (const url of previous) tikSlide(item, url, String(index))
+    for (const url of urls) tikSlide(original, url, String(index))
+  }
+  return urls.filter((url) => !previous.includes(url)).slice(0, tikLimit - previous.length)
 }
 
 async function downloadMedia(media) {
   const target = tikTarget(media)
-  if (!target) throw new Error('Missing TikTok post')
+  if (!target) throw downloadError('E01', 'Missing TikTok post')
   const { tile } = target
   const active = !tile && target.type === 'photo' ? tikPhoto(frameFor(media)) || media : media
   const direct = active.currentSrc || active.src
@@ -187,20 +243,16 @@ async function downloadMedia(media) {
       if (images) return images.some((_, n) => tikOptions(record, n).includes(direct))
       return tikOptions(record, 0).includes(direct)
     })
-    if (matches.length !== 1) throw new Error('Ambiguous TikTok post')
+    if (matches.length !== 1) throw downloadError('E02', 'Ambiguous TikTok post')
     post = matches[0]
   }
   const { id, path } = post
   const slide = active.closest('[data-swiper-slide-index]')?.dataset.swiperSlideIndex
-  let item = tikMetadata(document, id)
+  const embedded = tikMetadata(document, id)
+  let item = embedded
   if (!item && path) {
     try {
-      const response = await fetch(location.origin + path, {
-        credentials: 'same-origin',
-        signal: AbortSignal.timeout(12000),
-      })
-      if (response.ok)
-        item = tikMetadata(new DOMParser().parseFromString(await response.text(), 'text/html'), id)
+      item = await tikPost(post)
     } catch (error) {
       if (tile || !tikCDN(direct)) throw error
     }
@@ -211,6 +263,18 @@ async function downloadMedia(media) {
   const urls = kind === 'photo' && !images ? [] : tikOptions(item, index)
   if (!tile && tikCDN(direct) && (active.tagName === 'VIDEO') === (kind === 'video'))
     urls.push(direct)
-  const file = await tikFile([...new Set(urls)], kind)
-  await browser.runtime.sendMessage({ ...file, code: id, index: Math.max(index, 0) })
+  const candidates = [...new Set(urls)]
+  let file
+  try {
+    file = await tikFile(candidates, kind)
+  } catch (error) {
+    if (!embedded || !path || index < 0 || !candidates.length || candidates.length >= tikLimit)
+      throw error
+    const fresh = await tikPost(post, error)
+    if (!fresh) throw error
+    const next = tikRefreshed(fresh, kind, index, candidates, embedded)
+    if (!next.length) throw error
+    file = await tikFile(next, kind)
+  }
+  await requestDownload({ ...file, code: id, index: Math.max(index, 0) })
 }

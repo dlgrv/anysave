@@ -48,8 +48,8 @@ function slidePosition(media, code) {
 function assetIndex(albums, src) {
   if (!mediaType(src)) return null
   const path = new URL(src).pathname
-  const exact = new Set()
-  const paths = new Set()
+  const exact = []
+  const paths = []
   for (const album of albums) {
     album.forEach((item, index) => {
       const entries = [
@@ -63,30 +63,35 @@ function assetIndex(albums, src) {
         item?.video_url,
         ...entries.map((entry) => entry?.url || entry?.src),
       ]) {
-        if (url === src) exact.add(index)
-        else if (mediaType(url) && new URL(url).pathname === path) paths.add(index)
+        if (url === src) exact.push({ album, index })
+        else if (mediaType(url) && new URL(url).pathname === path) paths.push({ album, index })
       }
     })
   }
-  const matches = exact.size ? exact : paths
-  return matches.size === 1 ? [...matches][0] : null
+  if (!exact.length && !paths.length) return null
+  const length = Math.max(...[...exact, ...paths].map(({ album }) => album.length))
+  const matches = exact.some(({ album }) => album.length === length) ? exact : paths
+  const longest = matches.filter(({ album }) => album.length === length)
+  const index = longest[0].index
+  if (longest.some((match) => match.index !== index)) return null
+  return { index, items: [...new Set(longest.map(({ album }) => album[index]))] }
 }
 
 function postMedia(records, target) {
-  const albums = records
+  const lists = records
     .map((item) => item.carousel_media || item.edge_sidecar_to_children?.edges)
     .filter(Array.isArray)
     .map((entries) => entries.map((entry) => entry?.node || entry))
-  if (!albums.length)
+  if (!lists.length)
     return {
       index: target.index ?? 0,
       items: target.index ? [] : records.filter((item) => item.media_type !== 8),
     }
-  const complete = !target.count || albums.every((album) => album.length === target.count)
-  const index =
-    assetIndex(albums, target.src) ??
-    assetIndex(albums, target.poster) ??
-    (complete ? target.index : null)
+  const match = assetIndex(lists, target.src) ?? assetIndex(lists, target.poster)
+  if (match) return match
+  const length = Math.max(...lists.map((album) => album.length))
+  const albums = lists.filter((album) => album.length === length)
+  const index = !target.count || length === target.count ? target.index : null
   if (!Number.isInteger(index) || index < 0) return { index: 0, items: [] }
   return { index, items: albums.map((album) => album[index]).filter(Boolean) }
 }
@@ -96,36 +101,58 @@ async function downloadMedia(media) {
   const path = postPath(media)
   const code = extra?.code || permalink(path)
   const tile = !extra && media.closest('a[href]')
+  const reel = /\/reels?\//.test(path)
   const target =
-    extra || tile
+    extra || tile || reel
       ? { index: 0 }
       : { src: media.currentSrc || media.src, poster: media.poster, ...slidePosition(media, code) }
   const kind =
-    extra?.kind ||
-    (media.tagName === 'VIDEO' || /\/reels?\//.test(path) ? 'video' : tile ? 'auto' : 'photo')
+    extra?.kind || (media.tagName === 'VIDEO' || reel ? 'video' : tile ? 'auto' : 'photo')
   const records = !extra && code ? metadata(document, code) : []
   let { items, index } = extra ? { items: extra.items, index: 0 } : postMedia(records, target)
   const displayed = !tile && displayedItem(media)
-  if (code && !extra && (tile || path !== location.pathname || !resolveMedia(items, kind))) {
+  const current = resolveMedia(items, kind)
+  let failure
+  if (code && !extra && (tile || path !== location.pathname || !current || expiredMedia(current))) {
     try {
       const response = await fetch(location.origin + path.replace('/reels/', '/reel/'), {
         credentials: 'same-origin',
+        cache: 'no-store',
+        redirect: 'error',
         headers: { Accept: 'text/html' },
         signal: AbortSignal.timeout(12000),
       })
       if (response.ok) {
         const doc = new DOMParser().parseFromString(await response.text(), 'text/html')
-        records.unshift(...metadata(doc, code))
-        ;({ items, index } = postMedia(records, target))
-      }
+        const fresh = metadata(doc, code)
+        if (expiredMedia(current)) {
+          const albums = fresh.some((item) => item.carousel_media || item.edge_sidecar_to_children)
+          const album = records.some((item) => item.carousel_media || item.edge_sidecar_to_children)
+          const renewed = postMedia(
+            fresh,
+            album && !tile ? { src: target.src, poster: target.poster } : target,
+          )
+          if (album === albums && index === renewed.index) items = [...renewed.items, ...items]
+        } else {
+          records.unshift(...fresh)
+          ;({ items, index } = postMedia(records, target))
+        }
+      } else if ([401, 403].includes(response.status)) failure = 'E04'
     } catch (error) {
       if (!displayed && !items.length) throw error
     }
   }
-  if (displayed) items.push(displayed)
+  if (displayed && !expiredMedia(current)) items.push(displayed)
+  if (failure && (!resolveMedia(items, kind) || expiredMedia(current)))
+    throw downloadError(failure, 'No matching media')
   const selected = await bestAvailable(items, kind, measure)
-  if (!selected) throw new Error('No matching media')
-  await browser.runtime.sendMessage({ ...selected, code: code || String(Date.now()), index })
+  if (!selected) {
+    const ambiguous = records.some(
+      (item) => item.carousel_media || item.edge_sidecar_to_children || item.media_type === 8,
+    )
+    throw downloadError(ambiguous ? 'E02' : 'E01', 'No matching media')
+  }
+  await requestDownload({ ...selected, code: code || String(Date.now()), index })
 }
 
 function frameFor(media) {

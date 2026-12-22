@@ -151,9 +151,7 @@ def download(d, button, ext, keyboard=False):
     else:
         button.click()
     WebDriverWait(d, 135, poll_frequency=0.2).until(
-        lambda _: (
-            button.accessible_name in ["Download started", "Download unavailable. Click to retry"]
-        )
+        lambda _: button.get_attribute("data-state") in ["started", "error"]
     )
     assert button.accessible_name == "Download started", button.accessible_name
 

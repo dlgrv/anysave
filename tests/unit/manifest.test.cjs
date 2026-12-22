@@ -2,7 +2,11 @@ const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const vm = require('node:vm')
-const { content_scripts } = require('../../extension/manifest.json')
+const { content_scripts, permissions } = require('../../extension/manifest.json')
+
+test('Manifest: only request browser download and container access', () => {
+  assert.deepEqual(permissions, ['downloads', 'cookies'])
+})
 
 for (const { matches, js } of content_scripts) {
   test(`Manifest: load the adapter before the overlay for ${matches.join(', ')}`, () => {
