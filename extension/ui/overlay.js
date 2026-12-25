@@ -21,13 +21,15 @@ function placement(frame, { media, button }, targets) {
     inset = parseFloat(style.getPropertyValue('--anysave-inset')),
     anchor = media,
     extraControls,
+    sampleControl,
   } = overlayLayout(frame, media)
   const selectors = extraControls ? `${controls}, ${extraControls}` : controls
   const rect = frame.getBoundingClientRect()
   const bounds = anchor.getBoundingClientRect()
   const origin = rect.left + frame.clientLeft
   const base = rect.top + frame.clientTop + frame.clientHeight
-  const x = Math.max(origin, bounds.left) + inset
+  const native = sampleControl?.(scope, bounds, size, targets)
+  const x = Math.max(origin, bounds.left) + (native?.horizontal ?? inset)
   const left = x - origin
   const obstacles = []
   targets.add(frame)
@@ -60,7 +62,7 @@ function placement(frame, { media, button }, targets) {
       continue
     obstacles.push(box)
   }
-  let bottom = Math.max(0, base - bounds.bottom) + inset
+  let bottom = Math.max(0, base - bounds.bottom) + (native?.vertical ?? inset)
   for (const box of obstacles.sort((a, b) => b.top - a.top)) {
     if (box.bottom > base - bottom - clearance && box.top < base - bottom + gap) {
       bottom = Math.ceil(base - box.top) + gap
@@ -69,7 +71,7 @@ function placement(frame, { media, button }, targets) {
   const hidden =
     base - bottom - clearance < Math.max(rect.top, bounds.top) ||
     x + size > Math.min(rect.right, bounds.right)
-  return { left, bottom, hidden }
+  return { left, bottom, hidden, native }
 }
 
 function update() {
@@ -118,7 +120,12 @@ function update() {
       watched.add(el)
     }
   }
-  for (const [button, { left, bottom, hidden }] of positions) {
+  for (const [button, { left, bottom, hidden, native }] of positions) {
+    if (native || button.style.getPropertyValue('--anysave-disc')) {
+      button.style.setProperty('--anysave-disc', native ? `${native.disc}px` : '')
+      button.style.setProperty('--anysave-icon', native ? `${native.icon}px` : '')
+      button.style.setProperty('--anysave-surface', native?.color ?? '')
+    }
     button.style.left = `${left}px`
     button.style.bottom = `${bottom}px`
     button.style.display = hidden ? 'none' : 'grid'

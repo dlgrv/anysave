@@ -96,6 +96,30 @@ function postMedia(records, target) {
   return { index, items: albums.map((album) => album[index]).filter(Boolean) }
 }
 
+async function waitForStory(media, path) {
+  const source = media.currentSrc || media.src
+  let poster = media.poster
+  const deadline = performance.now() + 5000
+  while (performance.now() < deadline) {
+    const delay = Math.min(250, deadline - performance.now())
+    await new Promise((resolve) => setTimeout(resolve, delay))
+    poster ||= media.poster
+    if (
+      !media.isConnected ||
+      location.pathname !== path ||
+      (media.currentSrc || media.src) !== source ||
+      media.poster !== poster
+    )
+      return null
+    const story = extraTarget(media)
+    if (!story) return null
+    story.items.push(displayedItem(media))
+    const selected = await bestAvailable(story.items, story.kind, measure)
+    if (selected) return selected
+  }
+  return null
+}
+
 async function downloadMedia(media) {
   const extra = extraTarget(media)
   const path = postPath(media)
@@ -145,7 +169,8 @@ async function downloadMedia(media) {
   if (displayed && !expiredMedia(current)) items.push(displayed)
   if (failure && (!resolveMedia(items, kind) || expiredMedia(current)))
     throw downloadError(failure, 'No matching media')
-  const selected = await bestAvailable(items, kind, measure)
+  let selected = await bestAvailable(items, kind, measure)
+  if (!selected && extra?.type === 'story') selected = await waitForStory(media, path)
   if (!selected) {
     const ambiguous = records.some(
       (item) => item.carousel_media || item.edge_sidecar_to_children || item.media_type === 8,
@@ -184,6 +209,52 @@ function frameFor(media) {
   return frame
 }
 
+function instagramControl(scope, bounds, size, targets) {
+  let mute
+  for (const svg of scope.querySelectorAll('button:not(.zen-save) svg, [role="button"] svg')) {
+    if (svg.closest('.zen-save')) continue
+    const icon = svg.getBoundingClientRect()
+    const x = icon.left + icon.width / 2
+    const y = bounds.bottom - icon.top - icon.height / 2
+    const left = x - bounds.left
+    const edge = Math.min(left, bounds.right - x)
+    if (
+      icon.width < 12 ||
+      icon.width > 22 ||
+      edge < size / 2 ||
+      edge > 36 ||
+      y < size / 2 ||
+      y > 36
+    )
+      continue
+    if (!svg.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue
+    const control = svg.closest('button, [role="button"]')
+    for (let el = svg.parentElement; el && el !== control.parentElement; el = el.parentElement) {
+      const box = el.getBoundingClientRect()
+      if (box.width < 24 || box.width > 36 || Math.abs(box.width - box.height) > 1) continue
+      const style = getComputedStyle(el)
+      const radius = parseFloat(style.borderTopLeftRadius)
+      if (radius < (style.borderTopLeftRadius.endsWith('%') ? 50 : box.width / 2)) continue
+      const color = style.backgroundColor
+      const rgb = color.match(/^rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)$/)
+      if (!rgb || Math.max(...rgb.slice(1, 4)) > 100 || Number(rgb[4] ?? 1) < 0.45) continue
+      targets.add(el)
+      targets.add(svg)
+      const match = {
+        disc: box.width,
+        icon: icon.width,
+        color,
+        horizontal: edge - size / 2,
+        vertical: y - size / 2,
+      }
+      if (left <= bounds.width / 2) return match
+      mute = match
+      break
+    }
+  }
+  return mute
+}
+
 function overlayLayout(frame, media) {
   const kind = extraKind(media)
   if (kind === 'avatar') {
@@ -193,5 +264,5 @@ function overlayLayout(frame, media) {
   if (kind === 'story') return { scope: document.body }
   const carousel = frame.closest('li')?.closest('[role="presentation"]')?.parentElement
   const scope = frame.closest('a[href]') || carousel || frame.closest('article') || frame
-  return { scope }
+  return { scope, sampleControl: instagramControl }
 }

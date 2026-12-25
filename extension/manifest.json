@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "anysave",
-  "version": "0.6.3",
+  "version": "0.6.4",
   "author": "dlgrv",
   "icons": {
     "16": "assets/anysave.svg",
@@ -42,7 +42,7 @@
         "sites/instagram/instagram.js",
         "ui/overlay.js"
       ],
-      "css": ["ui/button.css"],
+      "css": ["ui/button.css", "sites/instagram/button.css"],
       "run_at": "document_idle"
     },
     {

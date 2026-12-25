@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.4
+
+- Keep the loading indicator visible while waiting up to five seconds for Instagram Story media to appear. Stop looking if the viewer switches to another story.
+- Match the Instagram download button to nearby controls without shrinking its click target.
+
 ## 0.6.3
 
 - Keep the selected Instagram carousel slide when a partial post and a complete album use different signed links for the same photo.

@@ -29,20 +29,35 @@ for(const p of guards)if(p.left<r.right+5.9&&p.right>r.left-5.9&&p.top<r.bottom+
 for(const x of [1,22,43])for(const y of [1,22,43])if(!b.contains(document.elementFromPoint(r.x+x,r.y+y)))return 'clipped or covered'
 const disc=parseFloat(getComputedStyle(b,'::before').width)
 const left=r.left-f.left+(r.width-disc)/2,bottom=f.bottom-r.bottom+(r.height-disc)/2
-if(disc!==34)return `disc ${disc}`
+const instagram=document.body.dataset.site==='instagram'
+const native=document.querySelector('.native:not([hidden])')
+const expected=native?native.getBoundingClientRect().width:instagram?28:34
+if(disc!==expected)return `disc ${disc} expected ${expected}`
+if(instagram && getComputedStyle(b,'::before').boxShadow!=='none')return 'rim'
+if(native){
+ const box=native.getBoundingClientRect(), svg=native.querySelector('svg')
+ if(getComputedStyle(b,'::before').backgroundColor!==getComputedStyle(native).backgroundColor)return 'background'
+ if(getComputedStyle(b.querySelector('svg')).width!==getComputedStyle(svg).width)return 'icon'
+ const center=r.left+r.width/2-f.left
+ if(Math.abs(center-Math.min(box.left-f.left,f.right-box.right)-box.width/2)>0.6)return 'alignment'
+ if(box.left>r.right&&Math.abs(r.bottom-r.height/2-box.bottom+box.height/2)>0.6)return 'baseline'
+ return ''
+}
 if(document.querySelector('header'))return Math.abs(left-bottom)<1?'':`avatar ${left}/${bottom}`
 const lowest=guards.some(p=>p.left<r.right+6 && p.right>r.left-6 && Math.abs(p.top-r.bottom-6)<1)
-if(Math.abs(left-11)>0.6||(!lowest && Math.abs(bottom-11)>0.6))return `visible margins ${left}/${bottom}`
+const margin=instagram?12:11
+if(Math.abs(left-margin)>0.6||(!lowest && Math.abs(bottom-margin)>0.6))return `visible margins ${left}/${bottom}`
 return ''
 """
 errors = []
 checks = []
 with ZipFile(build / "anysave.xpi") as pkg:
     scripts = {}
+    styles = {}
     for entry in json.loads(pkg.read("manifest.json"))["content_scripts"]:
         (site,) = {Path(name).parent.name for name in entry["js"] if name.startswith("sites/")}
         scripts[site] = "\n".join(pkg.read(name).decode() for name in entry["js"])
-    css += pkg.read("ui/button.css").decode()
+        styles[site] = css + "\n".join(pkg.read(name).decode() for name in entry["css"])
 
 
 def check(name, change="", blocked=False):
@@ -67,11 +82,12 @@ def mount(path, html, tik=False):
     d.get('data:text/html,<base href="https://www.example.org/"><body></body>')
     site = "tiktok" if tik else "threads" if "/post/" in path else "instagram"
     d.execute_script(
-        """const location={pathname:arguments[0]};document.head.appendChild(document.createElement('style')).textContent=arguments[1];document.body.innerHTML=arguments[2];"""
+        """const location={pathname:arguments[0]};document.head.appendChild(document.createElement('style')).textContent=arguments[1];document.body.innerHTML=arguments[2];document.body.dataset.site=arguments[3];"""
         + scripts[site],
         path,
-        css,
+        styles[site],
         "<main>" + html + "</main>",
+        site,
     )
     WebDriverWait(d, 3).until(lambda w: w.find_elements("css selector", "button.zen-save"))
 
@@ -149,6 +165,15 @@ with webdriver.Firefox(service=Service(which("geckodriver")), options=options) a
         )
         mount("/p/abcd/", '<article><video></video><button class="guard tag">T</button></article>')
         check("tag")
+        check(
+            "native tag",
+            """const t=document.querySelector('.tag');t.classList.add('native');t.style.cssText='width:30px;height:30px;background:rgba(24,24,24,.7);border:0';t.innerHTML='<svg width="18" height="18"></svg>'""",
+        )
+        check(
+            "native mute",
+            """document.querySelector('.tag').style.cssText='left:auto;right:14px;bottom:10px;background:#333;border:0'""",
+        )
+        check("hidden control", "document.querySelector('.tag').hidden=true")
         check(
             "late controls",
             """document.querySelector('article').insertAdjacentHTML('beforeend','<div class="guard" role="button" style="bottom:48px">Author</div>')""",

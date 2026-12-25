@@ -1,0 +1,8 @@
+button.zen-save {
+  --anysave-inset: 4px;
+  --anysave-disc: 28px;
+  --anysave-icon: 16px;
+  --anysave-rim: none;
+  --anysave-surface: rgb(38 38 38 / 70%);
+  --anysave-surface-hover: color-mix(in srgb, var(--anysave-surface), black 15%);
+}

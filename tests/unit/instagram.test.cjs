@@ -35,7 +35,9 @@ async function download({
   requests = [],
   messages = [],
   reply = 1,
+  onWait,
 }) {
+  let elapsed = 0
   const page = (data) => ({
     querySelectorAll: (selector) =>
       selector === 'script[type="application/json"]' ? [{ textContent: JSON.stringify(data) }] : [],
@@ -47,6 +49,13 @@ async function download({
     location: new URL(`https://www.instagram.com${path}${search}`),
     innerWidth: 1000,
     document: page(records),
+    performance: { now: () => elapsed },
+    setTimeout(callback, delay) {
+      elapsed += delay
+      assert.ok(elapsed <= 5000, 'Story lookup exceeded five seconds')
+      onWait({ elapsed, location: ctx.location, media })
+      callback()
+    },
     fetch: async (url, { credentials }) => {
       requests.push({ url, credentials })
       if (fetched instanceof Error) throw fetched
@@ -79,7 +88,8 @@ async function download({
   ]) {
     vm.runInContext(fs.readFileSync(require.resolve(`../../extension/${file}.js`), 'utf8'), ctx)
   }
-  await ctx.downloadMedia({
+  const media = {
+    isConnected: true,
     tagName: src.startsWith('blob:') || src.endsWith('.mp4') ? 'VIDEO' : 'IMG',
     currentSrc: src,
     poster,
@@ -90,7 +100,8 @@ async function download({
     closest: (selector) =>
       ({ li: slide, 'a[href]': tile, article, 'main header': header })[selector],
     getBoundingClientRect: () => ({ left: 340, width: 320, height: 320 }),
-  })
+  }
+  await ctx.downloadMedia(media)
   return messages
 }
 
@@ -473,6 +484,84 @@ test('Instagram: an active story saves the selected video rather than the adjace
   assert.deepEqual(result, [{ code: `story-${id}`, index: 0, url: cdn + 'active.mp4' }])
   assert.deepEqual(requests, [])
 })
+
+test('Instagram: late story metadata starts one download without fetching the page', async () => {
+  const records = [{ pk: '124', ...video('other') }]
+  const requests = []
+  const result = await download({
+    path: '/stories/test.user/123/',
+    src: 'blob:story',
+    records,
+    requests,
+    onWait({ elapsed }) {
+      if (elapsed >= 4750) records.push({ pk: '123', ...video('active') })
+    },
+  })
+  assert.deepEqual(result, [{ code: 'story-123', index: 0, url: cdn + 'active.mp4' }])
+  assert.deepEqual(requests, [])
+})
+
+test('Instagram: a late poster identifies a story without an ID on the same video', async () => {
+  const result = await download({
+    path: '/stories/test.user/',
+    src: 'blob:story',
+    records: [video('other'), video('active')],
+    onWait({ media }) {
+      media.poster = cdn + 'active.jpg'
+    },
+  })
+  assert.deepEqual(
+    result.map((message) => message.url),
+    [cdn + 'active.mp4'],
+  )
+})
+
+test('Instagram: missing story media reports E01 after five seconds', async () => {
+  let waited = 0
+  const messages = []
+  await assert.rejects(
+    download({
+      path: '/stories/test.user/123/',
+      src: 'blob:story',
+      records: [],
+      messages,
+      onWait({ elapsed }) {
+        waited = elapsed
+      },
+    }),
+    { code: 'E01' },
+  )
+  assert.equal(waited, 5000)
+  assert.deepEqual(messages, [])
+})
+
+for (const change of ['path', 'source', 'poster', 'detached']) {
+  test(`Instagram: stop pending story lookup on ${change} change`, async () => {
+    const records = []
+    const messages = []
+    let waited = 0
+    await assert.rejects(
+      download({
+        path: '/stories/test.user/123/',
+        src: 'blob:story',
+        poster: cdn + 'active.jpg',
+        records,
+        messages,
+        onWait({ elapsed, location, media }) {
+          waited = elapsed
+          if (change === 'path') location.pathname = '/stories/test.user/124/'
+          if (change === 'source') media.currentSrc = cdn + 'other.mp4'
+          if (change === 'poster') media.poster = cdn + 'other.jpg'
+          if (change === 'detached') media.isConnected = false
+          records.push({ pk: '123', ...video('active') }, { pk: '124', ...video('other') })
+        },
+      }),
+      { code: 'E01' },
+    )
+    assert.ok(waited > 0 && waited < 2000)
+    assert.deepEqual(messages, [])
+  })
+}
 
 test('Instagram: a highlight picks the full photo by asset name, not collection ID', async () => {
   const result = await download({

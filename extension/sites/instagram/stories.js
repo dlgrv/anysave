@@ -95,5 +95,5 @@ function extraTarget(media) {
   }
   const code = avatar ? `avatar-${username.replaceAll('.', '_')}` : `story-${id || Date.now()}`
   const kind = media.tagName === 'VIDEO' ? 'video' : 'photo'
-  return { code, kind, items }
+  return { type, code, kind, items }
 }
