@@ -20,6 +20,8 @@ const sites = new Map([
   ['threads.com', 'Threads'],
   ['threads.net', 'Threads'],
   ['pinterest.com', 'Pinterest'],
+  ['x.com', 'X'],
+  ['twitter.com', 'X'],
 ])
 
 function trustedPage(url) {
@@ -49,6 +51,12 @@ async function download(message, sender) {
     const type = await tikType(blob)
     if (!type) throw new Error('Unknown file type')
     return saveLocal(await blobURL(blob), `${site}-${code}${suffix}.${type}`, tab)
+  }
+  if (site === 'X') {
+    const asset = xAsset(url)
+    if (!asset || !/^\d{1,20}$/.test(code) || index > 3 || audio || fallback || blob)
+      throw new Error('Invalid X media')
+    return save(url, `${site}-${code}${suffix}.${asset.type}`, tab)
   }
   if (site === 'Pinterest') {
     const type = pinType(url)

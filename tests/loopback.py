@@ -93,6 +93,7 @@ patterns = {
     "instagram": ["/p/*", "/reels/*", "/reel/*", "/profile/*", "/stories/*"],
     "threads": ["/@user/post/*"],
     "pinterest": ["/pin/*"],
+    "x": ["/user/status/*", "/home*"],
     "tiktok": ["/@user/photo/*", "/@user/video/*", "/foryou*", "/following*"],
 }
 
@@ -136,6 +137,25 @@ def pages():
         }
     }
     return {
+        "/home": document(
+            '<section style="position:relative"><img src="https://pbs.twimg.com/media/second?format=jpg&name=small">'
+            '<a style="position:absolute;inset:0;z-index:10" href="https://x.com/user/status/1234567890123456789/photo/2"></a></section>'
+            '<img src="https://pbs.twimg.com/profile_images/123/avatar.jpg">'
+        ),
+        "/user/status/1234567890123456790": document(
+            '<section style="position:relative"><video preload="none" poster="https://pbs.twimg.com/ext_tw_video_thumb/456/pu/img/poster.jpg"></video>'
+            '<button aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%"></button></section>'
+            '<a href="https://x.com/user/status/1234567890123456790"><time></time></a>'
+        ),
+        "/user/status/1234567890123456791": document(
+            '<a href="https://twitter.com/user/status/1234567890123456791/video/1">'
+            '<video preload="none" src="https://video.twimg.com/tweet_video/loop.mp4"></video></a>'
+        ),
+        "/user/status/1234567890123456792": document(
+            '<video poster="https://pbs.twimg.com/amplify_video_thumb/789/img/poster.jpg" preload="none" '
+            'src="https://video.twimg.com/amplify_video/789/pl/movie.m3u8"></video>'
+            '<a style="display:none" href="https://x.com/user/status/1234567890123456792"><time></time></a>'
+        ),
         "/p/four/": document(
             f'<li style="transform:translateX(0px)">{preview}</li>',
             {"media_type": 8, "code": "four", "carousel_media": album},
@@ -357,6 +377,9 @@ def setup(server, folder, firefox=False):
     server.files[pin_preview] = server.files["/1.jpg"]
     server.files[pin_original] = server.files["/2.jpg"]
     server.files[pin_clip] = server.files["/full.mp4"]
+    server.files["/media/second"] = server.files["/2.jpg"]
+    server.files["/ext_tw_video/456/pu/vid/1280x720/clip.mp4"] = server.files["/full.mp4"]
+    server.files["/tweet_video/loop.mp4"] = server.files["/video.mp4"]
 
 
 def check_downloads(driver, server, folder, origin=None):
@@ -405,6 +428,31 @@ def check_downloads(driver, server, folder, origin=None):
         assert output.read_bytes() == server.files[resource], name
         assert set(folder.iterdir()) - before == {output}, name
         print("PASS:", output.name)
+
+    visit("x", "/home")
+    save("X-1234567890123456789-2.jpg", "/media/second")
+    assert len(driver.find_elements("css selector", "button.zen-save")) == 1
+    visit("x", "/user/status/1234567890123456790")
+    driver.execute_script("""
+        document.querySelector('main').insertAdjacentHTML('beforeend', `
+            <article id="reply" style="position:absolute;left:0;top:0;width:128px;height:128px">
+                <a style="width:128px;height:128px" href="https://x.com/other/status/987654321/photo/1">
+                    <img style="width:128px;height:128px" src="https://pbs.twimg.com/media/second?format=jpg&name=small">
+                </a>
+            </article>`)
+        const video = document.querySelector('video')
+        video.src = URL.createObjectURL(new Blob())
+        video.parentElement.__reactFiber$fixture = {return: {memoizedProps: {
+            mediaPermalink: 'https://x.com/user/status/1234567890123456790/video/2',
+            poster: video.poster,
+            progressiveSrc: 'https://video.twimg.com/ext_tw_video/456/pu/vid/1280x720/clip.mp4?tag=1',
+            src: 'https://video.twimg.com/ext_tw_video/456/pl/stream.m3u8'
+        }}}
+    """)
+    save("X-1234567890123456790-2.mp4", "/ext_tw_video/456/pu/vid/1280x720/clip.mp4")
+    assert not driver.find_elements("css selector", "#reply button.zen-save"), "Unrelated reply"
+    visit("x", "/user/status/1234567890123456791")
+    save("X-1234567890123456791.mp4", "/tweet_video/loop.mp4", keyboard=True)
 
     for pin_id, resource in [(pin_image, pin_original), (pin_video, pin_clip)]:
         visit("pinterest", f"/pin/{pin_id}/")
@@ -475,6 +523,7 @@ def check_downloads(driver, server, folder, origin=None):
             assert path.replace("/reels/", "/reel/") in server.seen
 
     for site, path, code in [
+        ("x", "/user/status/1234567890123456792", "E01"),
         ("instagram", "/reel/gone/", "E03"),
         ("threads", "/@user/post/missing", "E02"),
         ("tiktok", "/@user/video/1234567890999", "E01"),

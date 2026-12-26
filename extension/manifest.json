@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "anysave",
-  "version": "0.6.4",
+  "version": "0.6.5",
   "author": "dlgrv",
   "icons": {
     "16": "assets/anysave.svg",
@@ -10,7 +10,7 @@
     "96": "assets/anysave.svg",
     "128": "assets/anysave.svg"
   },
-  "description": "Save photos and videos from Instagram, TikTok, Threads and Pinterest without re-encoding.",
+  "description": "Save photos and videos from Instagram, TikTok, Threads, Pinterest and X without re-encoding.",
   "browser_specific_settings": {
     "gecko": {
       "id": "zensave@dlgrv.com",
@@ -26,6 +26,7 @@
       "shared/media.js",
       "sites/pinterest/pinterest-media.js",
       "sites/tiktok/tiktok-media.js",
+      "sites/x/x-media.js",
       "vendor/mux.js",
       "background/background.js",
       "background/firefox.js"
@@ -69,6 +70,35 @@
         "shared/download.js",
         "ui/button.js",
         "sites/threads/threads.js",
+        "ui/overlay.js"
+      ],
+      "css": ["ui/button.css"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://x.com/*",
+        "https://www.x.com/*",
+        "https://twitter.com/*",
+        "https://www.twitter.com/*"
+      ],
+      "js": ["sites/x/player.js"],
+      "css": [],
+      "world": "MAIN",
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://x.com/*",
+        "https://www.x.com/*",
+        "https://twitter.com/*",
+        "https://www.twitter.com/*"
+      ],
+      "js": [
+        "sites/x/x-media.js",
+        "shared/download.js",
+        "ui/button.js",
+        "sites/x/x.js",
         "ui/overlay.js"
       ],
       "css": ["ui/button.css"],

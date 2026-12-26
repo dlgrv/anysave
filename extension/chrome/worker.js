@@ -2,6 +2,7 @@ importScripts(
   '../shared/media.js',
   '../sites/pinterest/pinterest-media.js',
   '../sites/tiktok/tiktok-media.js',
+  '../sites/x/x-media.js',
   '../vendor/mux.js',
   '../background/background.js',
 )

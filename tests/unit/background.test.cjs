@@ -51,9 +51,15 @@ function background(muxTracks) {
   return listener
 }
 
+const xPhoto = {
+  url: 'https://pbs.twimg.com/media/Foo_123?format=png&name=orig',
+  code: '1234567890123456789',
+  index: 1,
+}
 const send = background()
-for (const { matches, js } of manifest.content_scripts) {
-  const site = ['Instagram', 'Threads', 'TikTok', 'Pinterest'].find((name) => {
+for (const { matches, js, world } of manifest.content_scripts) {
+  if (world === 'MAIN') continue
+  const site = ['Instagram', 'Threads', 'TikTok', 'Pinterest', 'X'].find((name) => {
     const slug = name.toLowerCase()
     return js.includes(`sites/${slug}/${slug}.js`)
   })
@@ -67,9 +73,13 @@ for (const { matches, js } of manifest.content_scripts) {
         code: '987654321012345678',
         index: 0,
       }
-      const result = await send(tiktok ? clip : pinterest ? pin : photo, { ...sender, url })
+      const message = { TikTok: clip, Pinterest: pin, X: xPhoto }[site] ?? photo
+      const result = await send(message, { ...sender, url })
       assert.equal(result.incognito, false)
-      if (tiktok) {
+      if (site === 'X') {
+        assert.equal(result.filename, 'X-1234567890123456789-2.png')
+        assert.equal(result.url, xPhoto.url)
+      } else if (tiktok) {
         assert.equal(result.filename, 'TikTok-6718335390845095173-2.mp4')
         assert.equal(await result.blob.text(), await clip.blob.text())
       } else if (pinterest) {
@@ -82,6 +92,36 @@ for (const { matches, js } of manifest.content_scripts) {
     })
   }
 }
+
+test('Background: accept only post images and direct MP4s from X media hosts', async () => {
+  const source = { ...sender, url: 'https://x.com/home' }
+  const url = 'https://video.twimg.com/ext_tw_video/123/pu/vid/960x540/a.mp4?tag=2'
+  const saved = await send({ ...xPhoto, url }, source)
+  assert.equal(saved.filename, 'X-1234567890123456789-2.mp4')
+  assert.equal(saved.url, url)
+  for (const fields of [
+    { url: 'https://pbs.twimg.com/profile_images/abc/avatar.jpg' },
+    { url: 'https://pbs.twimg.com/media/a?format=html' },
+    { url: 'https://pbs.twimg.com.example.org/media/a.jpg' },
+    { url: 'https://user@pbs.twimg.com/media/a.jpg' },
+    { url: 'http://video.twimg.com/tweet_video/a.mp4' },
+    { url: 'https://video.twimg.com:8080/tweet_video/a.mp4' },
+    { url: 'https://video.twimg.com/ext_tw_video/123/pl/a.m3u8' },
+    { url: 'https://video.twimg.com/profile_video/a.mp4' },
+    { url: photo.url },
+    { code: 'name' },
+    { index: 4 },
+    { audio: url },
+    { fallback: url },
+    { blob: clip.blob },
+  ])
+    await assert.rejects(send({ ...xPhoto, ...fields }, source), /Invalid X media/)
+  await assert.rejects(send(xPhoto, sender), /Invalid media/)
+  await assert.rejects(
+    send(xPhoto, { ...sender, url: 'https://x.com.example.org' }),
+    /Invalid origin/,
+  )
+})
 
 test('Background: download a direct Pinterest MP4 without invoking the track merger', async () => {
   const url = 'https://v1.pinimg.com/videos/mc/720p/pin.mp4'

@@ -16,11 +16,11 @@
 
 ## Summary
 
-Save photos and videos from Instagram, TikTok, Threads and Pinterest without re-encoding.
+Save photos and videos from Instagram, TikTok, Threads, Pinterest and X without re-encoding.
 
 ## Description
 
-Hover over a photo or video on Instagram, TikTok, Threads or an open public Pinterest pin. Click the arrow in the lower-left corner to save it, or focus the button with Tab and press Enter. To save a particular slide, open the carousel and select that slide first.
+Hover over a photo or video on Instagram, TikTok, Threads, X or an open public Pinterest pin. Click the arrow in the lower-left corner to save it, or focus the button with Tab and press Enter. To save a particular slide, open the carousel and select that slide first.
 
 anysave looks for the highest-quality version it can identify. When compatible audio and video tracks are separate, it combines them in your browser without re-encoding. The site may not provide the original file.
 
@@ -28,9 +28,9 @@ A check mark means Firefox accepted the download. Open Downloads to see progress
 
 When you choose Download, anysave requests the post or media from the site and its media servers. These requests may include post IDs, media URLs and applicable browser cookies. The cookies permission keeps downloads in the same Firefox container as the original tab. anysave does not read cookie values. No data goes to the developer. There is no analytics service or external downloader.
 
-Some posts require a signed-in session. Stories, Highlights, TikTok photos and grid downloads are experimental. Pinterest video support requires a direct MP4. Live streams, direct messages and encrypted media are not supported. Only save content you have permission to download.
+Some posts require a signed-in session. Stories, Highlights, TikTok photos and grid downloads are experimental. Videos on Pinterest and X require a direct MP4. X also serves animated GIFs as MP4s. Live streams, direct messages and encrypted media are not supported. Only save content you have permission to download.
 
-This independent extension is not affiliated with Instagram, TikTok, Threads, Pinterest or Mozilla.
+This independent extension is not affiliated with Instagram, TikTok, Threads, Pinterest, X or Mozilla.
 
 ## Artwork and captions
 
@@ -45,7 +45,9 @@ The previews use enlarged extension controls in mock posts, not live accounts. P
 
 ## Reviewer notes
 
-The ID `zensave@dlgrv.com` is retained from the original development builds. There is no toolbar popup. Allow site access, reload the tab and open a public photo or video you are allowed to save on www.instagram.com, www.tiktok.com, www.threads.com or www.pinterest.com. Hover over the media and click the arrow. Check the Firefox downloads list for the file. For a carousel, navigate to a different slide before clicking. Sites may show login or verification prompts. anysave does not bypass them.
+The ID `zensave@dlgrv.com` is retained from the original development builds. There is no toolbar popup. Allow site access, reload the tab and open a public photo or video you are allowed to save on www.instagram.com, www.tiktok.com, www.threads.com, www.pinterest.com or x.com. Hover over the media and click the arrow. Check the Firefox downloads list for the file. For a carousel, navigate to a different slide before clicking. Sites may show login or verification prompts. anysave does not bypass them.
+
+On x.com and twitter.com, `sites/x/player.js` runs in the page context to read the selected media element’s player metadata, including direct MP4 URLs for blob-based players. It has no extension API access. The isolated content script and background script validate media URLs before downloading.
 
 The `downloads` permission starts the requested transfer. Firefox requires `cookies` for the `cookieStoreId` option of `downloads.download`. The extension passes the sending tab’s store ID to preserve container isolation. It never reads or writes cookie values. Content scripts match only the supported sites. The required data categories cover the selected post identifiers and request information sent back to the site or its media hosts. The browser may attach applicable cookies. No developer endpoint, tracking or remote executable code is involved.
 

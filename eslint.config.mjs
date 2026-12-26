@@ -82,6 +82,8 @@ export default [
   script('sites/tiktok/tiktok', tiktok, adapters),
   script('sites/pinterest/pinterest-media', [], pinterest),
   script('sites/pinterest/pinterest', pinterest, adapters),
+  script('sites/x/x-media', [], ['xAsset']),
+  script('sites/x/x', ['xAsset'], adapters),
   {
     files: ['extension/ui/**/*.js'],
     rules: {
@@ -97,6 +99,7 @@ export default [
     [
       ...tiktok,
       ...pinterest,
+      'xAsset',
       'mediaType',
       'muxTracks',
       'fetchTrack',

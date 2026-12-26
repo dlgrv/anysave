@@ -55,6 +55,8 @@ with ZipFile(build / "anysave.xpi") as pkg:
     scripts = {}
     styles = {}
     for entry in json.loads(pkg.read("manifest.json"))["content_scripts"]:
+        if entry.get("world") == "MAIN":
+            continue
         (site,) = {Path(name).parent.name for name in entry["js"] if name.startswith("sites/")}
         scripts[site] = "\n".join(pkg.read(name).decode() for name in entry["js"])
         styles[site] = css + "\n".join(pkg.read(name).decode() for name in entry["css"])
@@ -81,6 +83,8 @@ def check(name, change="", blocked=False):
 def mount(path, html, tik=False):
     d.get('data:text/html,<base href="https://www.example.org/"><body></body>')
     site = "tiktok" if tik else "threads" if "/post/" in path else "instagram"
+    if "/status/" in path:
+        site = "x"
     d.execute_script(
         """const location={pathname:arguments[0]};document.head.appendChild(document.createElement('style')).textContent=arguments[1];document.body.innerHTML=arguments[2];document.body.dataset.site=arguments[3];"""
         + scripts[site],
@@ -144,6 +148,15 @@ with webdriver.Firefox(service=Service(which("geckodriver")), options=options) a
             d.set_window_size(d.get_window_size()["width"] + delta, 820)
         print("Viewport:", d.execute_script("return innerWidth"), flush=True)
         check_scroll_handoff()
+        mount(
+            "/user/status/1234567890123456789",
+            '<article><a hidden href="https://x.com/user/status/1234567890123456789"></a>'
+            '<video poster="https://pbs.twimg.com/ext_tw_video_thumb/456/pu/img/poster.jpg"></video>'
+            '<button aria-hidden="true" style="position:absolute;inset:0;background:transparent;border:0"></button>'
+            '<button class="guard tag">Play</button><div role="slider" class="guard bar" style="bottom:52px"></div></article>',
+        )
+        check("X player controls")
+        check("X playback surface", 'document.querySelectorAll(".guard").forEach(e=>e.remove())')
         mount(
             "/tester/",
             '<header style="width:150px;height:150px"><img src="data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\'/%3E#-19/"></header>',

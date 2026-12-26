@@ -1,6 +1,6 @@
 # anysave
 
-Save photos and videos from Instagram, TikTok, Threads and Pinterest. Your browser downloads the file directly from the site, without an external downloader, analytics or re-encoding.
+Save photos and videos from Instagram, TikTok, Threads, Pinterest and X. Your browser downloads the file directly from the site, without an external downloader, analytics or re-encoding.
 
 **[Install for Firefox and Zen](https://addons.mozilla.org/firefox/addon/anysave/)** · [Install locally in Chrome](#chrome-148) · [Privacy](PRIVACY.md) · [Release notes](CHANGELOG.md)
 
@@ -32,7 +32,7 @@ Before handing a file to the browser, anysave can refresh an Instagram or Thread
 
 1. From the repository root, run `python3 scripts/build.py` with Python 3.11+ and extract `build/anysave-chrome.zip` to a folder you can keep. Alternatively, use the Chrome ZIP from a [verified build](#github-actions).
 2. Open `chrome://extensions`, turn on **Developer mode** and click **Load unpacked**.
-3. Select the extracted folder containing `manifest.json`, not the repository’s `extension/` folder. Reload any open Instagram, TikTok, Threads or Pinterest tabs.
+3. Select the extracted folder containing `manifest.json`, not the repository’s `extension/` folder. Reload any open Instagram, TikTok, Threads, Pinterest or X tabs.
 
 ### Firefox 140+ and Zen
 
@@ -50,7 +50,7 @@ Posts, carousels, Reels, grid tiles and profile pictures are supported where the
 
 ## Privacy
 
-anysave runs on instagram.com, tiktok.com, threads.com, threads.net and pinterest.com, including their www sites. When you choose Download, it may request the selected post and media from the site and its media servers. These requests can include post IDs, media URLs and applicable browser cookies. Firefox requires the `cookies` permission to use the source tab’s container for downloads. anysave does not read or change cookie values. Nothing is sent to the developer. See the [privacy policy](PRIVACY.md).
+anysave runs on instagram.com, tiktok.com, threads.com, threads.net, pinterest.com, x.com and twitter.com, including their www sites. When you choose Download, it may request the selected post and media from the site and its media servers. These requests can include post IDs, media URLs and applicable browser cookies. Firefox requires the `cookies` permission to use the source tab’s container for downloads. anysave does not read or change cookie values. Nothing is sent to the developer. See the [privacy policy](PRIVACY.md).
 
 ## TikTok
 
@@ -63,6 +63,10 @@ Click the arrow on a native photo or video, including individual carousel slides
 ## Pinterest
 
 Open a public pin on `pinterest.com` or `www.pinterest.com` and use the arrow on the pin’s image or video. anysave matches the displayed image to the pin and prefers the original when Pinterest exposes it. Video requires a direct MP4 in the player or pin metadata; anysave does not save covers instead of videos or assemble streaming playlists. Feeds, boards, multi-item pins and country-specific Pinterest domains are not supported. If Pinterest hides the pin behind a prompt, complete the prompt on the site.
+
+## X (Twitter)
+
+Open a post on `x.com` or `twitter.com` and click the arrow on the photo, video or animated GIF you want. In a gallery, each item has its own button. To save an attachment from a reply, open that reply as a separate post. For photos, anysave requests X’s original size when it can identify the source format. Videos and animated GIFs are saved as MP4s without re-encoding. If the player provides only a streaming playlist, anysave reports an error rather than saving the cover image.
 
 ## Build and verify
 
@@ -97,6 +101,7 @@ Both browser commands run the same [download scenarios](tests/loopback.py). The 
 - Threads: photo and video carousels, standalone video and refusal to guess an unknown slide. Both Threads and Instagram exercise separate tracks, progressive fallback and failure without a fallback.
 - TikTok: feed video, photo and video grids, selected photo, HTML responses and retrying the next candidate.
 - Pinterest: original image, direct MP4, and no button for unrelated images or a streaming-only pin.
+- X: individual gallery photos, a blob player with a direct MP4 in its metadata, animated GIFs and no download for a streaming-only video.
 
 Optional network checks use the latest local build. Run `npm run build` first if the source changed. Public posts, CDN availability and guest prompts can affect these checks.
 

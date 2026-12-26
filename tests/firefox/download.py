@@ -37,7 +37,9 @@ def fixture(target, origin, version=None):
         if version:
             manifest["version"] = version
         for entry in manifest["content_scripts"]:
-            site = next(key for key in patterns if f"sites/{key}/{key}.js" in entry["js"])
+            site = next(
+                key for key in patterns if any(f.startswith(f"sites/{key}/") for f in entry["js"])
+            )
             entry["matches"] = ["http://127.0.0.1" + rule for rule in patterns[site]]
             if site == "tiktok":
                 entry["js"].insert(0, "local.js")

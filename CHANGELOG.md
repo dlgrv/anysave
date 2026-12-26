@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.5
+
+- Save individual photos, videos and animated GIFs from X posts on x.com and twitter.com. Videos and GIFs use direct MP4s from X without re-encoding.
+
 ## 0.6.4
 
 - Keep the loading indicator visible while waiting up to five seconds for Instagram Story media to appear. Stop looking if the viewer switches to another story.

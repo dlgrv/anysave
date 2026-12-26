@@ -1,8 +1,10 @@
 # anysave privacy policy
 
-On Instagram, TikTok, Threads and Pinterest, anysave reads the page locally to find photos and videos and show a download button. Browsing or hovering alone does not trigger requests from anysave.
+On Instagram, TikTok, Threads, Pinterest and X (x.com and twitter.com), anysave reads the page locally to find photos and videos and show a download button. Browsing or hovering alone does not trigger requests from anysave.
 
 When you select **Download**, anysave uses the page’s links and media metadata to find the item you chose. It may request the matching post from the site and check several versions of the file on Instagram, Facebook, TikTok or Pinterest media servers before downloading it.
+
+On X, a script in the page reads the selected item’s media metadata locally. The browser downloads the file from `pbs.twimg.com` or `video.twimg.com`.
 
 Those services receive your IP address and the requested URLs. Post URLs may include usernames and post IDs. Media URLs may include signatures supplied by the site. Your browser may send applicable cookies with these requests. Firefox requires the `cookies` permission to keep downloads in the same cookie store as the tab that requested them. anysave passes the store ID to Firefox, not to websites. It does not read or change cookie values or store login credentials. It sends no data to the developer and uses no analytics or external downloader.
 

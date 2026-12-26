@@ -21,6 +21,7 @@ function placement(frame, { media, button }, targets) {
     inset = parseFloat(style.getPropertyValue('--anysave-inset')),
     anchor = media,
     extraControls,
+    playbackSurface,
     sampleControl,
   } = overlayLayout(frame, media)
   const selectors = extraControls ? `${controls}, ${extraControls}` : controls
@@ -46,8 +47,8 @@ function placement(frame, { media, button }, targets) {
       continue
     if (el.matches('img, svg') && box.height >= rect.height * mediaHeightRatio) continue
     if (
-      el.matches('[role="button"]') &&
-      el.childElementCount &&
+      ((el.matches('[role="button"]') && el.childElementCount) ||
+        (playbackSurface && el.matches(playbackSurface))) &&
       box.width >= rect.width - playbackSurfaceTolerance &&
       box.height >= rect.height - playbackSurfaceTolerance
     )

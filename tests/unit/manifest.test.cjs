@@ -8,7 +8,16 @@ test('Manifest: only request browser download and container access', () => {
   assert.deepEqual(permissions, ['downloads', 'cookies'])
 })
 
-for (const { matches, js } of content_scripts) {
+test('Manifest: run only the X player reader in the page context', () => {
+  const readers = content_scripts.filter(({ world }) => world === 'MAIN')
+  const adapter = content_scripts.find(({ js }) => js.includes('sites/x/x.js'))
+  assert.equal(readers.length, 1)
+  assert.deepEqual(readers[0].js, ['sites/x/player.js'])
+  assert.deepEqual(readers[0].matches, adapter.matches)
+})
+
+for (const { matches, js, world } of content_scripts) {
+  if (world === 'MAIN') continue
   test(`Manifest: load the adapter before the overlay for ${matches.join(', ')}`, () => {
     const ctx = vm.createContext({ URL })
     const overlay = js.indexOf('ui/overlay.js')
