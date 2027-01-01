@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "anysave",
-  "version": "0.6.5",
+  "version": "0.6.6",
   "author": "dlgrv",
   "icons": {
     "16": "assets/anysave.svg",
@@ -44,6 +44,13 @@
         "ui/overlay.js"
       ],
       "css": ["ui/button.css", "sites/instagram/button.css"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://www.instagram.com/*", "https://instagram.com/*"],
+      "js": ["sites/instagram/player.js"],
+      "css": [],
+      "world": "MAIN",
       "run_at": "document_idle"
     },
     {

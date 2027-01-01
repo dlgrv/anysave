@@ -36,6 +36,8 @@ async function download({
   messages = [],
   reply = 1,
   onWait,
+  onFetch,
+  status,
 }) {
   let elapsed = 0
   const page = (data) => ({
@@ -58,8 +60,9 @@ async function download({
     },
     fetch: async (url, { credentials }) => {
       requests.push({ url, credentials })
+      onFetch?.({ location: ctx.location, media })
       if (fetched instanceof Error) throw fetched
-      return { ok: Boolean(fetched), text: async () => fetched }
+      return { status, ok: Boolean(fetched), text: async () => fetched }
     },
     DOMParser: class {
       parseFromString(data) {
@@ -556,12 +559,116 @@ for (const change of ['path', 'source', 'poster', 'detached']) {
           records.push({ pk: '123', ...video('active') }, { pk: '124', ...video('other') })
         },
       }),
-      { code: 'E01' },
+      { code: change === 'source' ? 'E02' : 'E01' },
     )
     assert.ok(waited > 0 && waited < 2000)
     assert.deepEqual(messages, [])
   })
 }
+
+test('Instagram: a story can gain its ID and resolve a blob with a stable poster', async () => {
+  const result = await download({
+    path: '/stories/_test_user_',
+    src: 'blob:pending',
+    poster: cdn + 'active.jpg',
+    records: [],
+    onWait({ location, media, elapsed }) {
+      if (elapsed === 250) location.pathname = '/stories/_test_user_/123/'
+      else media.currentSrc = cdn + 'active.mp4'
+    },
+  })
+  assert.deepEqual(result, [{ code: 'story-123', index: 0, url: cdn + 'active.mp4' }])
+})
+
+test('Instagram: stale inline Story URL cannot suppress a fresh displayed MP4', async () => {
+  const requests = []
+  const result = await download({
+    path: '/stories/test.user/123/',
+    src: cdn + 'active.mp4',
+    records: [{ pk: '123', video_url: cdn + 'active.mp4?oe=00000001' }],
+    requests,
+  })
+  assert.deepEqual(result, [{ code: 'story-123', index: 0, url: cdn + 'active.mp4' }])
+  assert.deepEqual(requests, [])
+})
+
+test('Instagram: refresh only the selected Story page once when a blob has no metadata', async () => {
+  const requests = []
+  const path = '/stories/_test_user_/123/'
+  const result = await download({
+    path,
+    search: '?utm_source=share',
+    src: 'blob:pending',
+    records: [],
+    fetched: [
+      { pk: '124', ...video('next') },
+      { pk: '123', ...video('active') },
+    ],
+    requests,
+    onWait() {},
+  })
+  assert.deepEqual(result, [{ code: 'story-123', index: 0, url: cdn + 'active.mp4' }])
+  assert.deepEqual(requests, [
+    { url: 'https://www.instagram.com' + path, credentials: 'same-origin' },
+  ])
+})
+
+test('Instagram: never submit a refreshed Story after navigation or a denied lookup', async () => {
+  for (const navigate of [true, false]) {
+    const messages = []
+    const requests = []
+    await assert.rejects(
+      download({
+        path: '/stories/test.user/123/',
+        src: 'blob:pending',
+        records: [{ pk: '123', video_url: cdn + 'active.mp4?oe=00000001' }],
+        messages,
+        requests,
+        status: navigate ? 200 : 403,
+        fetched: navigate ? { pk: '123', ...video('active') } : null,
+        onFetch({ location }) {
+          if (navigate) location.pathname = '/stories/test.user/124/'
+        },
+      }),
+      { code: navigate ? 'E01' : 'E04' },
+    )
+    assert.deepEqual(messages, [])
+    assert.equal(requests.length, 1)
+  }
+})
+
+test('Instagram: reject stale Story metadata rather than ranking the previous video first', async () => {
+  const messages = []
+  await assert.rejects(
+    download({
+      path: '/stories/test.user/123/',
+      src: cdn + 'active.mp4',
+      poster: cdn + 'active.jpg',
+      records: [
+        { pk: '123', ...video('previous') },
+        { pk: '124', ...video('active') },
+      ],
+      messages,
+    }),
+    { code: 'E02' },
+  )
+  assert.deepEqual(messages, [])
+})
+
+test('Instagram: unsupported Story playlists are distinguished from missing metadata', async () => {
+  const requests = []
+  await assert.rejects(
+    download({
+      path: '/stories/test.user/123/',
+      src: 'blob:pending',
+      records: [{ pk: '123', video_url: cdn + 'stream.m3u8' }],
+      requests,
+      onWait() {},
+    }),
+    { code: 'E08' },
+  )
+  assert.equal(requests.length, 1)
+})
 
 test('Instagram: a highlight picks the full photo by asset name, not collection ID', async () => {
   const result = await download({

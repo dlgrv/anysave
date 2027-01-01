@@ -17,12 +17,13 @@ Save photos and videos from Instagram, TikTok, Threads, Pinterest and X. Your br
 | Code | What to do                                                                          |
 | ---- | ----------------------------------------------------------------------------------- |
 | E01  | Media unavailable. Wait for the post to load and try again.                         |
-| E02  | The selection is unclear. Open the post and select the slide again.                 |
+| E02  | The selection is unclear. Reopen the story or select the slide again.               |
 | E03  | The media link expired or is missing. Reload the page.                              |
 | E04  | Access denied. Check that you can open the post on the site.                        |
 | E05  | Video and audio could not be combined. Try again.                                   |
 | E06  | The browser did not confirm the download. Check its downloads list before retrying. |
 | E07  | The extension disconnected. Reload the tab.                                         |
+| E08  | No supported Story file. Open the story directly and retry.                         |
 
 Before handing a file to the browser, anysave can refresh an Instagram or Threads post with an expired signed media link, or look up a TikTok post again after its media sources fail. It makes at most one post lookup per click. It never automatically resubmits a download after a browser rejection or a missing confirmation. If an update leaves a tab unresponsive, reload that tab.
 
@@ -46,7 +47,7 @@ A temporary install lasts until the browser restarts.
 
 The extension compares matching Instagram metadata, displayed media and responsive image sources. It prefers uncropped images, ranks by pixel count, and uses bitrate to break ties. It checks missing dimensions when multiple candidates compete. Direct MP4s are preferred for equivalent tracks. When a higher-ranked compatible single-file DASH rendition requires separate audio, anysave combines the compressed tracks locally without re-encoding. This runs in memory; if it fails, a progressive MP4 may be used instead. No upscaling. Instagram may publish only a reduced copy, not the original upload.
 
-Posts, carousels, Reels, grid tiles and profile pictures are supported where the page exposes a suitable file. Story and Highlight support is experimental: open the active item in the viewer. Identification requires a matching story ID, a matching displayed asset or a direct media URL. A blob alone is insufficient. These paths have fixture coverage, not signed-in verification. Live broadcasts, direct messages, encrypted content and multi-segment streaming playlists are not supported. Use only for content you have permission to save.
+Posts, carousels, Reels, grid tiles and profile pictures are supported where the page exposes a suitable file. Story and Highlight support is experimental: open the active item in the viewer. On click, anysave compares the active player, the story ID and the displayed media. When no file is available after five seconds or a link has expired, it can request the same numbered Story page once. It does not guess between conflicting matches. A blob without matching metadata or a usable player source is insufficient. These paths have fixture coverage, not signed-in verification. Live broadcasts, direct messages, encrypted content and multi-segment streaming playlists are not supported. Use only for content you have permission to save.
 
 ## Privacy
 

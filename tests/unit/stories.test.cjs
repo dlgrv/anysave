@@ -16,9 +16,13 @@ const active = {
 const adjacent = { pk: '4054123456789000124', video_url: cdn + 'other.mp4' }
 
 function viewer(pathname, data = { items: [adjacent, active] }) {
-  const scripts = [{ textContent: '{' }, { textContent: JSON.stringify(data) }]
+  const scripts = [
+    { textContent: '{' },
+    { textContent: typeof data === 'string' ? data : JSON.stringify(data) },
+  ]
   const api = {
     URL,
+    Event,
     location: { pathname },
     innerWidth: 1200,
     document: { querySelectorAll: () => scripts },
@@ -47,6 +51,61 @@ test('resolves a blob story by full ID without rounding or selecting adjacent en
   assert.equal(item.kind, 'video')
   assert.equal(item.items[0].video_versions[0].url, video)
   assert.ok(item.code.includes(id))
+})
+
+test('preserves unquoted story IDs and distinguishes adjacent unsafe integers', () => {
+  const api = viewer(
+    `/stories/_test_user_/${id}/`,
+    `[{"pk":4054123456789000124,"video_url":"${cdn}other.mp4"},{"pk":${id},"video_url":"${video}"}]`,
+  )
+  const result = api.extraTarget(media('VIDEO', 'blob:opaque'))
+  assert.equal(result.items.length, 1)
+  assert.equal(result.items[0].pk, id)
+  assert.equal(result.items[0].video_url, video)
+})
+
+test('allows exactly one matching cover when ID metadata is missing, without mixing directories', () => {
+  const api = viewer(`/stories/test.user/${id}/`, [
+    { display_url: cover, video_url: video },
+    { display_url: cdn + 'old/story.jpg', video_url: cdn + 'other.mp4' },
+  ])
+  const result = api.extraTarget(media('VIDEO', 'blob:opaque', cover))
+  assert.equal(result.items.length, 1)
+  assert.equal(result.items[0].video_url, video)
+})
+
+test('reads nested DASH and refuses a conflicting owner or multiple matches in a highlight', () => {
+  const target = media('VIDEO', 'blob:opaque', cover)
+  const dash = { pk: id, dash_info: { video_dash_manifest: '<MPD/>' } }
+  const api = viewer(`/stories/test.user/${id}/`, dash)
+  assert.equal(api.extraTarget(target).items.length, 1)
+  const other = viewer(`/stories/test.user/${id}/`, { ...active, user: { username: 'other' } })
+  assert.equal(other.extraTarget(target).ambiguous, true)
+  const highlight = viewer('/stories/highlights/123/', [
+    active,
+    { ...adjacent, display_url: cover },
+  ])
+  assert.equal(highlight.extraTarget(target).ambiguous, true)
+})
+
+test('accepts only player-bound sources and rejects a player ID that conflicts with the route', () => {
+  const target = Object.assign(new EventTarget(), media('VIDEO', 'blob:opaque'))
+  const data = { fromPlayer: true, video_url: video, pk: id }
+  target.addEventListener('anysave:ig:read', () =>
+    target.dispatchEvent(new CustomEvent('anysave:ig:media', { detail: JSON.stringify([data]) })),
+  )
+  const api = viewer('/stories/test.user/', [])
+  assert.equal(api.extraTarget(target).items[0].video_url, video)
+  api.location.pathname = `/stories/test.user/${adjacent.pk}/`
+  assert.equal(api.extraTarget(target).ambiguous, true)
+  delete data.pk
+  assert.equal(api.extraTarget(target).items[0].video_url, video)
+  assert.equal(
+    viewer('/stories/test.user/123/', { ...data, other: '123' }).extraTarget(
+      media('VIDEO', 'blob:opaque'),
+    ).items.length,
+    0,
+  )
 })
 
 test('matches the active highlight by poster path, not collection ID or signed query', () => {

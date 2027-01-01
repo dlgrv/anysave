@@ -8,12 +8,15 @@ test('Manifest: only request browser download and container access', () => {
   assert.deepEqual(permissions, ['downloads', 'cookies'])
 })
 
-test('Manifest: run only the X player reader in the page context', () => {
+test('Manifest: restrict page context to the Instagram and X player readers', () => {
   const readers = content_scripts.filter(({ world }) => world === 'MAIN')
-  const adapter = content_scripts.find(({ js }) => js.includes('sites/x/x.js'))
-  assert.equal(readers.length, 1)
-  assert.deepEqual(readers[0].js, ['sites/x/player.js'])
-  assert.deepEqual(readers[0].matches, adapter.matches)
+  assert.equal(readers.length, 2)
+  for (const site of ['instagram', 'x']) {
+    const adapter = content_scripts.find(({ js }) => js.includes(`sites/${site}/${site}.js`))
+    const reader = readers.find(({ js }) => js.includes(`sites/${site}/player.js`))
+    assert.deepEqual(reader.js, [`sites/${site}/player.js`])
+    assert.deepEqual(reader.matches, adapter.matches)
+  }
 })
 
 for (const { matches, js, world } of content_scripts) {

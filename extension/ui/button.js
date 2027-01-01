@@ -9,12 +9,13 @@ const states = {
 
 const problems = {
   E01: 'Media unavailable. Click to retry.',
-  E02: 'Cannot identify the slide. Open it and retry.',
+  E02: 'Selection unclear. Reopen the item and retry.',
   E03: 'Media link expired or missing. Reload the page.',
   E04: 'Access denied. Check your access on the site.',
   E05: 'Could not combine video and audio. Click to retry.',
   E06: 'Download not confirmed. Check browser downloads.',
   E07: 'Extension disconnected. Reload the page.',
+  E08: 'No supported story file. Open the story directly and retry.',
 }
 
 function setButtonState(button, state, code) {

@@ -5,7 +5,7 @@ const adapters = ['frameFor', 'overlayLayout', 'downloadMedia']
 const ranking = ['displayedItem', 'resolveMedia', 'bestAvailable', 'measure', 'expiredMedia']
 const tiktok = ['tikCDN', 'tikType']
 const pinterest = ['pinId', 'pinType']
-const stories = ['extraKind', 'extraTarget']
+const stories = ['extraKind', 'extraTarget', 'storyIdentity']
 const unused = { args: 'all', argsIgnorePattern: '^_$', reportUsedIgnorePattern: true }
 
 const noComments = {

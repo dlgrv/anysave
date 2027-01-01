@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.6
+
+- Look for Instagram Story media in the active player, preserve long numeric IDs and check the displayed item before saving. If necessary, look up the same story page once after a click.
+- Avoid mixing adjacent Stories or ambiguous covers. Reset the button when the viewer switches items and distinguish unsupported Story media (E08).
+
 ## 0.6.5
 
 - Save individual photos, videos and animated GIFs from X posts on x.com and twitter.com. Videos and GIFs use direct MP4s from X without re-encoding.

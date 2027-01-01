@@ -96,31 +96,97 @@ function postMedia(records, target) {
   return { index, items: albums.map((album) => album[index]).filter(Boolean) }
 }
 
-async function waitForStory(media, path) {
-  const source = media.currentSrc || media.src
-  let poster = media.poster
-  const deadline = performance.now() + 5000
-  while (performance.now() < deadline) {
-    const delay = Math.min(250, deadline - performance.now())
-    await new Promise((resolve) => setTimeout(resolve, delay))
-    poster ||= media.poster
-    if (
-      !media.isConnected ||
-      location.pathname !== path ||
-      (media.currentSrc || media.src) !== source ||
-      media.poster !== poster
+function sameStory(previous, next) {
+  if (
+    previous.owner !== next.owner ||
+    (previous.id && previous.id !== next.id) ||
+    (previous.poster && previous.poster !== next.poster)
+  )
+    return false
+  if (previous.source === next.source) return true
+  if (!previous.id || previous.owner === 'highlights') return false
+  return (
+    !previous.source ||
+    Boolean(
+      previous.poster && previous.source.startsWith('blob:') && mediaType(next.source) === 'mp4',
     )
-      return null
-    const story = extraTarget(media)
-    if (!story) return null
-    story.items.push(displayedItem(media))
-    const selected = await bestAvailable(story.items, story.kind, measure)
-    if (selected) return selected
+  )
+}
+
+function storyGuard(media) {
+  let previous = storyIdentity(media)
+  return () => {
+    if (!media.isConnected || extraKind(media) !== 'story') throw downloadError('E01')
+    const next = storyIdentity(media)
+    if (!sameStory(previous, next)) throw downloadError('E01')
+    const changed =
+      next.id !== previous.id || next.source !== previous.source || next.poster !== previous.poster
+    previous = next
+    return changed
   }
-  return null
+}
+
+async function refreshStory(path) {
+  try {
+    const response = await fetch(location.origin + path, {
+      credentials: 'same-origin',
+      cache: 'no-store',
+      redirect: 'error',
+      headers: { Accept: 'text/html' },
+      signal: AbortSignal.timeout(3000),
+    })
+    if ([401, 403].includes(response.status)) return { error: 'E04' }
+    if ([404, 410].includes(response.status)) return { error: 'E03' }
+    if (response.ok)
+      return { doc: new DOMParser().parseFromString(await response.text(), 'text/html') }
+  } catch {
+    return {}
+  }
+  return {}
+}
+
+async function downloadStory(media) {
+  const check = storyGuard(media)
+  const deadline = performance.now() + 5000
+  const cache = new WeakMap()
+  let fresh
+  let unsupported = false
+  for (;;) {
+    check()
+    const story = extraTarget(media, cache, fresh?.doc)
+    if (!story || story.ambiguous) throw downloadError('E02')
+    const items = [...story.items, displayedItem(media)]
+    let selected
+    let expired = false
+    try {
+      selected = await bestAvailable(items, story.kind, measure)
+    } catch (error) {
+      if (error.code !== 'E03') throw error
+      expired = true
+    }
+    if (check()) continue
+    if (selected) {
+      await requestDownload({ ...selected, code: story.code, index: 0 })
+      return
+    }
+    unsupported ||= Boolean(story.items.length || /^https:/.test(media.currentSrc || media.src))
+    const remaining = deadline - performance.now()
+    if (!expired && !fresh && remaining > 0) {
+      await new Promise((resolve) => setTimeout(resolve, Math.min(250, remaining)))
+      continue
+    }
+    const { owner, id } = storyIdentity(media)
+    if (!fresh && id && owner !== 'highlights') {
+      fresh = await refreshStory(location.pathname)
+      if (expired) fresh.error ||= 'E03'
+      continue
+    }
+    throw downloadError(fresh?.error || (expired ? 'E03' : unsupported ? 'E08' : 'E01'))
+  }
 }
 
 async function downloadMedia(media) {
+  if (extraKind(media) === 'story') return downloadStory(media)
   const extra = extraTarget(media)
   const path = postPath(media)
   const code = extra?.code || permalink(path)
@@ -169,21 +235,22 @@ async function downloadMedia(media) {
   if (displayed && !expiredMedia(current)) items.push(displayed)
   if (failure && (!resolveMedia(items, kind) || expiredMedia(current)))
     throw downloadError(failure, 'No matching media')
-  let selected = await bestAvailable(items, kind, measure)
-  if (!selected && extra?.type === 'story') selected = await waitForStory(media, path)
+  const selected = await bestAvailable(items, kind, measure)
   if (!selected) {
     const ambiguous = records.some(
       (item) => item.carousel_media || item.edge_sidecar_to_children || item.media_type === 8,
     )
     throw downloadError(ambiguous ? 'E02' : 'E01', 'No matching media')
   }
-  await requestDownload({ ...selected, code: code || String(Date.now()), index })
+  return requestDownload({ ...selected, code: code || String(Date.now()), index })
 }
 
 function frameFor(media) {
   const { width, height, x, y } = media.getBoundingClientRect()
   const link = media.closest('a[href]')
-  if (!extraKind(media)) {
+  const kind = extraKind(media)
+  const tolerance = kind === 'story' ? 12 : 5
+  if (!kind) {
     if (width < 96 || height < 96 || /-19\//.test(media.currentSrc || media.src)) return null
     if (width < 160 && !link) return null
     if (link && !permalink(link.pathname)) return null
@@ -197,10 +264,10 @@ function frameFor(media) {
   ) {
     const rect = parent.getBoundingClientRect()
     if (
-      Math.abs(rect.width - width) > 5 ||
-      Math.abs(rect.height - height) > 5 ||
-      Math.abs(rect.x - x) > 5 ||
-      Math.abs(rect.y - y) > 5
+      Math.abs(rect.width - width) > tolerance ||
+      Math.abs(rect.height - height) > tolerance ||
+      Math.abs(rect.x - x) > tolerance ||
+      Math.abs(rect.y - y) > tolerance
     )
       break
     if (getComputedStyle(parent).position !== 'static') frame = parent
@@ -261,7 +328,7 @@ function overlayLayout(frame, media) {
     const inset = Math.ceil((frame.clientWidth * (1 - Math.SQRT1_2)) / 2) + 2
     return { scope: frame, inset }
   }
-  if (kind === 'story') return { scope: document.body }
+  if (kind === 'story') return { scope: document.body, story: storyIdentity(media), sameStory }
   const carousel = frame.closest('li')?.closest('[role="presentation"]')?.parentElement
   const scope = frame.closest('a[href]') || carousel || frame.closest('article') || frame
   return { scope, sampleControl: instagramControl }

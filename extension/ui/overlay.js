@@ -10,8 +10,9 @@ const watched = new Set()
 const minVisibleRatio = 0.15
 const mediaHeightRatio = 0.8
 const playbackSurfaceTolerance = 5
+const storyTapRatio = 0.5
 
-function placement(frame, { media, button }, targets) {
+function placement(frame, { media, button, layout }, targets) {
   const style = getComputedStyle(button)
   const size = parseFloat(style.width)
   const gap = parseFloat(style.getPropertyValue('--anysave-gap'))
@@ -23,7 +24,7 @@ function placement(frame, { media, button }, targets) {
     extraControls,
     playbackSurface,
     sampleControl,
-  } = overlayLayout(frame, media)
+  } = layout
   const selectors = extraControls ? `${controls}, ${extraControls}` : controls
   const rect = frame.getBoundingClientRect()
   const bounds = anchor.getBoundingClientRect()
@@ -53,6 +54,16 @@ function placement(frame, { media, button }, targets) {
       box.height >= rect.height - playbackSurfaceTolerance
     )
       continue
+    if (
+      layout.story &&
+      box.width >= rect.width * storyTapRatio - playbackSurfaceTolerance &&
+      box.top <= rect.top + playbackSurfaceTolerance &&
+      box.bottom >= rect.bottom - playbackSurfaceTolerance &&
+      el.matches('button, [role="button"], a[href]') &&
+      !el.childElementCount &&
+      !el.textContent.trim()
+    )
+      continue
     if (el.matches('span, strong') && !el.textContent.trim()) continue
     targets.add(el)
     if (
@@ -75,6 +86,25 @@ function placement(frame, { media, button }, targets) {
   return { left, bottom, hidden, native }
 }
 
+const storyPathInterval = 250
+let storyTimer
+
+function watchStoryPath(active) {
+  if (window.navigation) {
+    if (active) window.navigation.addEventListener('currententrychange', scheduleUpdate)
+    else window.navigation.removeEventListener('currententrychange', scheduleUpdate)
+  } else if (active && !storyTimer) {
+    let path = location.pathname
+    storyTimer = setInterval(() => {
+      if (path !== location.pathname) scheduleUpdate()
+      path = location.pathname
+    }, storyPathInterval)
+  } else if (!active && storyTimer) {
+    clearInterval(storyTimer)
+    storyTimer = null
+  }
+}
+
 function update() {
   pending = false
   const frames = new Map()
@@ -92,18 +122,29 @@ function update() {
       buttons.delete(frame)
     }
   }
+  let hasStory = false
   for (const [frame, media] of frames) {
+    const layout = overlayLayout(frame, media)
+    if (layout.story) hasStory = true
     const source = media.src || media.currentSrc || media.poster || ''
     let entry = buttonsByMedia.get(media)
-    if (!entry || entry.source !== source) {
+    const previous = entry?.layout.story
+    const same =
+      previous && layout.story
+        ? layout.sameStory(previous, layout.story)
+        : previous === layout.story && entry?.source === source
+    if (!same) {
       entry?.button.remove()
-      entry = { media, source, button: saveButton(() => downloadMedia(media)) }
+      entry = { media, button: saveButton(() => downloadMedia(media)) }
       buttonsByMedia.set(media, entry)
     }
+    entry.source = source
+    entry.layout = layout
     if (buttons.get(frame) === entry) continue
     frame.append(entry.button)
     buttons.set(frame, entry)
   }
+  watchStoryPath(hasStory)
   const targets = new Set()
   const positions = new Map()
   for (const [frame, entry] of buttons) {

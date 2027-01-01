@@ -68,14 +68,14 @@ def click(d, wait, state="started", keyboard=False):
     if state == "error":
         assert button.accessible_name == button.get_attribute("title")
         assert button.accessible_name.startswith(
-            ("E01:", "E02:", "E03:", "E04:", "E05:", "E06:", "E07:")
+            ("E01:", "E02:", "E03:", "E04:", "E05:", "E06:", "E07:", "E08:")
         )
     else:
         assert button.accessible_name == "Download started"
     return button
 
 
-def split_page(code):
+def split_page(code, story_id=None):
     audio = "audio" if code == "merged" else "broken"
     manifest = f"""<MPD><Period>
         <AdaptationSet mimeType="video/mp4"><Representation width="640" height="360">
@@ -83,7 +83,11 @@ def split_page(code):
         <AdaptationSet mimeType="audio/mp4"><Representation bandwidth="64000">
         <BaseURL>{cdn}/{audio}.mp4</BaseURL></Representation></AdaptationSet>
         </Period></MPD>"""
-    item = {"code": code, "media_type": 2, "video_dash_manifest": manifest}
+    item = (
+        {"pk": story_id, "dash_info": {"video_dash_manifest": manifest}}
+        if story_id
+        else {"code": code, "media_type": 2, "video_dash_manifest": manifest}
+    )
     if code == "fallback":
         item["video_versions"] = [{"url": f"{cdn}/full.mp4", "width": 320, "height": 180}]
     return document('<video preload="none"></video>', item)
@@ -175,6 +179,7 @@ def pages():
             player, {"pk": "1234567890123456789", **video()}
         ),
         "/stories/highlights/123/": document(preview, photo(1)),
+        "/stories/user/1234567890123456790/": split_page("merged", "1234567890123456790"),
         "/reels/clip/": document(f'<li style="display:none"></li><li>{player}</li>'),
         "/reel/clip/": document(player, {"code": "clip", **video()}),
         "/reels/renew/": document(
@@ -389,9 +394,11 @@ def check_downloads(driver, server, folder, origin=None):
         driver.get((origin or f"https://www.{site}.com") + path)
         server.seen.clear()
 
-    def split(site, code):
-        visit(site, f"/p/{code}/" if site == "instagram" else f"/@user/post/{code}")
-        output = folder / f"{site.title()}-{code}.mp4"
+    def split(site, code, story_id=None):
+        path = f"/p/{code}/" if site == "instagram" else f"/@user/post/{code}"
+        visit(site, f"/stories/user/{story_id}/" if story_id else path)
+        name = f"story-{story_id}" if story_id else code
+        output = folder / f"{site.title()}-{name}.mp4"
         button = click(driver, wait, "error" if code == "error" else "started")
         if code == "error":
             assert button.accessible_name.startswith("E05:")
@@ -406,8 +413,9 @@ def check_downloads(driver, server, folder, origin=None):
             assert output.read_bytes() == server.files["/full.mp4"]
         else:
             assert not output.exists()
-        print("PASS: split video and audio:", site, code)
+        print("PASS: split video and audio:", site, name)
 
+    split("instagram", "merged", "1234567890123456790")
     for site in ["instagram", "threads"]:
         for code in ["merged", "fallback", "error"]:
             split(site, code)
@@ -521,6 +529,36 @@ def check_downloads(driver, server, folder, origin=None):
             assert "/invalid.html" in server.seen
         if path.startswith("/reels/"):
             assert path.replace("/reels/", "/reel/") in server.seen
+
+    visit("instagram", "/stories/user/1234567890123456789/")
+    driver.execute_script("""
+        document.querySelector('script').textContent = '[]'
+        history.replaceState({}, '', '/stories/_test_user_/4054123456789000123/')
+        const video = document.querySelector('video')
+        video.src = URL.createObjectURL(new Blob())
+        video.__reactFiber$fixture = {return:{memoizedProps:{media:{
+            pk:'4054123456789000123', user:{username:'_test_user_'},
+            video_versions:[{url:'https://s.cdninstagram.com/full.mp4',width:640,height:360}]
+        }}}}
+    """)
+    save("Instagram-story-4054123456789000123.mp4", "/full.mp4")
+    assert "/stories/_test_user_/4054123456789000123/" not in server.seen
+    driver.execute_script("""
+        history.replaceState({}, '', '/stories/_test_user_/4054123456789000124/')
+        const video = document.querySelector('video')
+        video.__reactFiber$fixture.return.memoizedProps.media.pk = '4054123456789000124'
+        video.__reactFiber$fixture.return.memoizedProps.media.video_versions[0].url =
+            'https://s.cdninstagram.com/video.mp4'
+    """)
+    wait.until(lambda w: w.find_element("css selector", 'button.zen-save[data-state="idle"]'))
+    save("Instagram-story-4054123456789000124.mp4", "/video.mp4")
+    driver.execute_script("""
+        history.replaceState({}, '', '/stories/_test_user_/4054123456789000125/')
+    """)
+    wait.until(lambda w: w.find_element("css selector", 'button.zen-save[data-state="idle"]'))
+    before = set(folder.iterdir())
+    assert click(driver, wait, "error").accessible_name.startswith("E02:")
+    assert set(folder.iterdir()) == before
 
     for site, path, code in [
         ("x", "/user/status/1234567890123456792", "E01"),
