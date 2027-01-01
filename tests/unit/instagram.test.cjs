@@ -592,6 +592,27 @@ test('Instagram: stale inline Story URL cannot suppress a fresh displayed MP4', 
   assert.deepEqual(requests, [])
 })
 
+test('Instagram: wait for a late Story ID before refreshing an expired video matched by poster', async () => {
+  const requests = []
+  const path = '/stories/test.user/123/'
+  const poster = cdn + 'active.jpg?320'
+  const result = await download({
+    path: '/stories/test.user/',
+    src: 'blob:story',
+    poster,
+    records: [{ display_url: poster, video_url: cdn + 'active.mp4?oe=00000001' }],
+    onWait({ location }) {
+      location.pathname = path
+    },
+    fetched: { pk: '123', ...video('active') },
+    requests,
+  })
+  assert.deepEqual(requests, [
+    { url: 'https://www.instagram.com' + path, credentials: 'same-origin' },
+  ])
+  assert.deepEqual(result, [{ code: 'story-123', index: 0, url: cdn + 'active.mp4' }])
+})
+
 test('Instagram: refresh only the selected Story page once when a blob has no metadata', async () => {
   const requests = []
   const path = '/stories/_test_user_/123/'

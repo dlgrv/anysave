@@ -100,6 +100,41 @@ test('reads the committed player on every click, ignoring adjacent and pending s
   assert.deepEqual(read(video, '/stories/test.user/12/'), [{ ...adjacent, fromPlayer: true }])
 })
 
+test('keeps full story variants when the video element has the preview src', () => {
+  const read = viewer()
+  const video = new HTMLVideoElement()
+  const preview = cdn + 'preview.mp4'
+  const media = {
+    pk: id,
+    video_versions: [
+      { url: preview, width: 360, height: 640 },
+      { url, width: 1080, height: 1920 },
+    ],
+  }
+  video.currentSrc = preview
+  video.__reactProps$fixture = { src: preview }
+  video.__reactFiber$fixture = {
+    memoizedProps: video.__reactProps$fixture,
+    return: { memoizedProps: { media } },
+  }
+  assert.deepEqual(read(video), [{ ...media, fromPlayer: true }])
+})
+
+test('keeps the displayed video when the parent variants belong to another story', () => {
+  const read = viewer()
+  const video = new HTMLVideoElement()
+  video.currentSrc = url
+  video.__reactFiber$fixture = {
+    memoizedProps: { src: url },
+    return: {
+      memoizedProps: { media: { pk: adjacent.pk, video_versions: [{ url: adjacent.video_url }] } },
+    },
+  }
+  assert.deepEqual(read(video), [{ video_url: url, fromPlayer: true }])
+  video.__reactFiber$fixture.return = null
+  assert.deepEqual(read(video), [{ video_url: url, fromPlayer: true }])
+})
+
 test('only direct close player props qualify as anonymous video sources', () => {
   const read = viewer()
   const video = new HTMLVideoElement()

@@ -135,24 +135,49 @@
       }
       return own
     }
+    let preview
+    function readPlayer(props, close) {
+      const data = read(props, close)
+      if (!data) return null
+      if (
+        data.fromPlayer &&
+        data.video_url &&
+        data.video_url === props.src &&
+        data.video_url === (target.currentSrc || target.src) &&
+        !data.pk &&
+        !data.id &&
+        !data.user &&
+        !data.video_versions &&
+        !data.video_resources &&
+        !data.video_dash_manifest
+      ) {
+        preview = data
+        return null
+      }
+      if (!preview) return data
+      const matches = (file) => (file.url || file.src) === preview.video_url
+      return data.video_versions?.some(matches) || data.video_resources?.some(matches)
+        ? data
+        : preview
+    }
     let node = target
     for (let n = 0; node && node !== document.body && n < 6; n++, node = node.parentElement) {
       const keys = Object.keys(node)
       const props = keys.find((key) => key.startsWith('__reactProps$'))
       const key = keys.find((name) => name.startsWith('__reactFiber$'))
       if (props) {
-        const data = read(node[props], n === 0)
+        const data = readPlayer(node[props], n === 0)
         if (data) return [data]
       }
       if (!key) continue
       let fiber = current(node[key])
       for (let i = 0; fiber && i < 32; i++, fiber = fiber.return) {
-        const data = read(fiber.memoizedProps, n <= 1 && i < 8)
+        const data = readPlayer(fiber.memoizedProps, n <= 1 && i < 8)
         if (data) return [data]
       }
       break
     }
-    return []
+    return preview ? [preview] : []
   }
 
   document.addEventListener('anysave:ig:read', ({ target }) => {

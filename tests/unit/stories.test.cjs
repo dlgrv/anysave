@@ -108,6 +108,23 @@ test('accepts only player-bound sources and rejects a player ID that conflicts w
   )
 })
 
+test('rejects a stale highlight poster when the active player reports a different story ID', () => {
+  const api = viewer('/stories/highlights/123/')
+  const target = Object.assign(new EventTarget(), media('VIDEO', 'blob:opaque', cover))
+  let current = { pk: id, video_url: video }
+  target.addEventListener('anysave:ig:read', () => {
+    const detail = JSON.stringify([{ ...current, fromPlayer: true }])
+    target.dispatchEvent(new CustomEvent('anysave:ig:media', { detail }))
+  })
+  assert.equal(api.extraTarget(target).items[0].id, active.id)
+
+  current = adjacent
+  target.currentSrc = 'blob:next'
+  const result = api.extraTarget(target)
+  assert.deepEqual(Array.from(result.items), [])
+  assert.equal(result.ambiguous, true)
+})
+
 test('matches the active highlight by poster path, not collection ID or signed query', () => {
   const api = viewer(`/stories/highlights/${adjacent.pk}/`)
   const item = api.extraTarget?.(media('VIDEO', 'blob:opaque', cdn + 'story.jpg?size=1080'))

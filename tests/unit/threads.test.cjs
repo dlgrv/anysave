@@ -186,6 +186,26 @@ test('Threads: after a rejected download, retry resolves the newly selected slid
   assert.deepEqual(sent[1], { url: cdn + 'two.jpg?full', code: 'ABC-1', index: 1 })
 })
 
+test('Threads: a partial feed carousel cannot replace the selected photo with another slide', async () => {
+  const partial = { ...carousel, carousel_media: [photo('one'), video] }
+  const { media, sent, requests } = post(partial, cdn + 'two.jpg?small')
+  const link = ctx.location
+  ctx.location = new URL('https://www.threads.com/')
+  media.closest = (selector) => (selector === 'a[href]' ? link : null)
+  ctx.fetch = async (url, options) => {
+    requests.push([url, options.cache])
+    return new Response(JSON.stringify(carousel))
+  }
+  ctx.DOMParser = class {
+    parseFromString(textContent) {
+      return { querySelectorAll: () => [{ textContent }] }
+    }
+  }
+  await ctx.downloadMedia(media)
+  assert.deepEqual(requests, [[link.href, 'no-store']])
+  assert.deepEqual(sent, [{ url: cdn + 'two.jpg?full', code: 'ABC-1', index: 1 }])
+})
+
 test('Threads: refresh a stale photo without downloading the adjacent media or old thumbnail', async () => {
   const old = photo('two')
   old.image_versions2.candidates[1].url = cdn + 'two.jpg?oe=60000000'

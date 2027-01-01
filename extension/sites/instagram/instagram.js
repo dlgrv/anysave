@@ -171,11 +171,11 @@ async function downloadStory(media) {
     }
     unsupported ||= Boolean(story.items.length || /^https:/.test(media.currentSrc || media.src))
     const remaining = deadline - performance.now()
-    if (!expired && !fresh && remaining > 0) {
+    const { owner, id } = storyIdentity(media)
+    if (!fresh && remaining > 0 && (!expired || !id)) {
       await new Promise((resolve) => setTimeout(resolve, Math.min(250, remaining)))
       continue
     }
-    const { owner, id } = storyIdentity(media)
     if (!fresh && id && owner !== 'highlights') {
       fresh = await refreshStory(location.pathname)
       if (expired) fresh.error ||= 'E03'

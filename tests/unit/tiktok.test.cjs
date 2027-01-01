@@ -149,6 +149,25 @@ test('TikTok: save the visible photo rather than an invisible swiper clone', asy
   assert.equal(messages[0].index, 1)
 })
 
+test('TikTok: skip a visibility-hidden slide overlapping the visible photo', async () => {
+  const { media, messages } = post(gallery, photo + '2', '1')
+  const hidden = {
+    ...media,
+    currentSrc: photo + '1',
+    closest: () => ({ dataset: { swiperSlideIndex: '0' } }),
+  }
+  media.querySelectorAll = () => [hidden, media]
+  api.getComputedStyle = (image) => ({
+    opacity: '1',
+    visibility: image === hidden ? 'hidden' : 'visible',
+  })
+  await api.downloadMedia(media)
+  assert.deepEqual(
+    messages.map((m) => [m.index, m.url]),
+    [[1, photo + '2']],
+  )
+})
+
 test('TikTok: resolve a feed player by wrapper ID even without a post link', async () => {
   const { article, media, messages } = post(video, 'blob:active', undefined, [], '/foryou')
   article.querySelector = () => ({ id: 'xgwrapper-' + id })

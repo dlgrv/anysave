@@ -29,20 +29,22 @@ function threadMatch(records, urls) {
     const name = asset(url)
     if (!name) continue
     const exact = new Set()
-    const byName = new Set()
+    const byName = new Map()
     for (const album of albums) {
       for (const [index, item] of (album.carousel_media || []).entries()) {
         for (const entry of [item?.image_versions2?.candidates, item?.video_versions].flat()) {
-          if (entry?.url === url) exact.add(index)
-          if (asset(entry?.url) === name) byName.add(index)
+          if (asset(entry?.url) !== name) continue
+          if (entry.url === url) exact.add(index)
+          if (!byName.has(index)) byName.set(index, new Set())
+          byName.get(index).add(item)
         }
       }
     }
     const matches = exact.size ? exact : byName
     if (matches.size > 1) return null
     if (!matches.size) continue
-    const [index] = matches
-    return { index, items: albums.map((a) => a.carousel_media?.[index]).filter(Boolean) }
+    const [index] = matches.keys()
+    return { index, items: [...byName.get(index)] }
   }
   return null
 }

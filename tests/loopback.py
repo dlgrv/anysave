@@ -560,6 +560,31 @@ def check_downloads(driver, server, folder, origin=None):
     assert click(driver, wait, "error").accessible_name.startswith("E02:")
     assert set(folder.iterdir()) == before
 
+    visit("tiktok", "/foryou/grid")
+    driver.execute_script("""
+        history.replaceState({}, '', '/@user')
+        document.querySelector('a').onclick = event => {
+            event.preventDefault()
+            history.pushState({}, '', '/@user/video/7713192854574746887')
+            document.querySelector('main').innerHTML = `
+                <article role="dialog" data-browser-mode-open="true">
+                    <div data-e2e="browse-video" style="position:relative;z-index:0"><video></video></div>
+                    <div class="browser-mode-video-control" style="position:absolute;inset:auto 0 28px;height:24px;z-index:1">
+                        <div role="slider" style="height:100%"></div>
+                    </div>
+                </article>`
+        }
+        document.querySelector('script').textContent = JSON.stringify({ItemModule: {
+            '7713192854574746887': {id:'7713192854574746887',video:{playAddr:'https://p16.tiktokcdn.com/tik.mp4'}}
+        }})
+    """)
+    driver.find_element("css selector", "a").click()
+    save("TikTok-7713192854574746887.mp4", "/tik.mp4")
+    assert driver.execute_script("""
+        const bar = document.querySelector('[role=slider]'), r = bar.getBoundingClientRect()
+        return bar === document.elementFromPoint(r.left+28, r.top+12)
+    """)
+
     for site, path, code in [
         ("x", "/user/status/1234567890123456792", "E01"),
         ("instagram", "/reel/gone/", "E03"),

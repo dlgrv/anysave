@@ -20,14 +20,15 @@ const tracks = {
   fallback: 'https://s.fbcdn.net/direct.mp4',
 }
 
-function background(muxTracks) {
+function background(muxTracks, fetch = async (url) => new Response(url)) {
   let listener
   const ctx = vm.createContext({
     URL,
     Blob,
     AbortSignal,
+    AbortController,
     muxTracks,
-    fetch: async (url) => new Response(url),
+    fetch,
     setTimeout: (callback) => callback(),
     browser: {
       runtime: {
@@ -220,6 +221,33 @@ test('Background: save the merged video and audio rather than the fallback', asy
   assert.equal(result.filename, 'Instagram-abc.mp4')
   assert.equal(await result.blob.text(), tracks.url + tracks.audio)
 })
+
+for (const fallback of [undefined, tracks.fallback]) {
+  const outcome = fallback ? 'saving the fallback' : 'reporting E04'
+  test(`Background: abort streaming video on audio 403 before ${outcome}`, async () => {
+    let video
+    let aborted = false
+    const download = background(undefined, async (url, { signal }) => {
+      if (url === tracks.audio) return new Response(null, { status: 403 })
+      const stream = new ReadableStream({
+        start(controller) {
+          controller.enqueue(new Uint8Array([1]))
+          signal.addEventListener('abort', () => {
+            aborted = true
+            controller.error(signal.reason)
+          })
+        },
+      })
+      video = new Response(stream)
+      return video
+    })
+    const result = await download({ ...tracks, fallback }, sender)
+    if (fallback) assert.equal(result.url, fallback)
+    else assert.equal(result.error, 'E04')
+    assert.equal(video.bodyUsed, true)
+    assert.equal(aborted, true, 'video still streaming after audio failure')
+  })
+}
 
 test('Background: only fall back to a trusted MP4 on merge failure', async () => {
   const merge = background(() => {

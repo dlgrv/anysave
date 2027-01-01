@@ -174,9 +174,13 @@ function frameFor(media) {
 
 function overlayLayout(frame, media) {
   const slide = media.closest('[data-swiper-slide-index]')
+  const viewer = frame.closest('[data-browser-mode-open="true"], [role="dialog"], #stories-player')
   return {
-    scope: frame,
+    scope: viewer || frame,
     anchor: slide ? tikPhoto(frame) || media : media,
+    reserveControls: viewer
+      ? '.browser-mode-video-control, [data-key-interaction="video_seek"], [role="slider"], [role="progressbar"], [data-e2e="browse-video-desc"]'
+      : null,
     extraControls:
       '[data-e2e="video-desc"], [data-e2e="multiline-text-content"], [data-e2e="video-views"]',
   }
@@ -187,13 +191,12 @@ function tikPhoto(frame) {
   const slides = [...frame.querySelectorAll('img')].filter(
     (img) => img.width >= 110 && img.height >= 110,
   )
+  const center = box.left + box.width / 2
   return slides.find((img) => {
     const rect = img.getBoundingClientRect()
-    return (
-      rect.left <= box.left + box.width / 2 &&
-      rect.right > box.left + box.width / 2 &&
-      getComputedStyle(img).opacity !== '0'
-    )
+    if (rect.left > center || rect.right <= center) return false
+    const style = getComputedStyle(img)
+    return style.opacity !== '0' && style.visibility !== 'hidden'
   })
 }
 

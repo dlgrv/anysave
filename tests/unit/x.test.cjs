@@ -75,6 +75,46 @@ test('X: stale player metadata cannot replace the selected post', async () => {
   assert.deepEqual(requests, [])
 })
 
+test('X: save the matching MP4 variant when a gallery player has a permalink and HLS source', async () => {
+  const ctx = adapter()
+  class HTMLVideoElement extends EventTarget {}
+  const article = { querySelectorAll: () => [{ href: link }] }
+  const media = Object.assign(new HTMLVideoElement(), {
+    tagName: 'VIDEO',
+    poster,
+    src: 'blob:https://x.com/player',
+    closest: (selector) => (selector === 'article' ? article : null),
+  })
+  const playlist = 'https://video.twimg.com/ext_tw_video/123/pl/stream.m3u8'
+  const variants = [
+    { url: playlist, content_type: 'application/x-mpegURL' },
+    { url: video.replace('/123/', '/456/'), bitrate: 2500000 },
+    { url: video.replace('1280x720', '480x270'), bitrate: 300000 },
+    { url: video, bitrate: 1500000 },
+  ]
+  const props = {
+    mediaPermalink: `${link}/video/2`,
+    src: playlist,
+    media: { video_info: { variants } },
+  }
+  media.parentElement = {
+    querySelector: () => null,
+    __reactFiber$fixture: { return: { memoizedProps: props } },
+  }
+  const script = fs.readFileSync(require.resolve('../../extension/sites/x/player.js'), 'utf8')
+  vm.runInNewContext(script, {
+    HTMLVideoElement,
+    CustomEvent,
+    document: { addEventListener: (type, listener) => media.addEventListener(type, listener) },
+  })
+  const requests = []
+  ctx.Event = Event
+  ctx.frameFor = () => media.parentElement
+  ctx.requestDownload = (request) => requests.push({ ...request })
+  await ctx.downloadMedia(media)
+  assert.deepEqual(requests, [{ code, index: 1, url: video }])
+})
+
 test('X: request original photo size without changing assets or saving a video cover', () => {
   const { xPhoto } = adapter()
   assert.equal(xPhoto(photo), 'https://pbs.twimg.com/media/abc_123?format=jpg&name=orig')

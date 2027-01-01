@@ -1,5 +1,12 @@
 function pinId(path) {
-  return path.match(/^\/pin\/(?:[\w-]+--)?(\d{1,24})\/?$/)?.[1] ?? null
+  const match = path.match(/^\/pin\/(?:([^/]+)--)?(\d{1,24})\/?$/)
+  if (!match) return null
+  try {
+    if (match[1] && !/^[\p{L}\p{M}\p{N}_-]+$/u.test(decodeURIComponent(match[1]))) return null
+  } catch {
+    return null
+  }
+  return match[2]
 }
 
 function pinType(value) {

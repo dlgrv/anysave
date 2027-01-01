@@ -33,12 +33,18 @@ async function openDocument() {
   })
 }
 
-async function blobURL(blob) {
+async function blobURL(blob, retry = true) {
   opening ??= openDocument().finally(() => {
     opening = undefined
   })
   await opening
-  const url = await chrome.runtime.sendMessage({ target: 'offscreen', blob })
+  let url
+  try {
+    url = await chrome.runtime.sendMessage({ target: 'offscreen', blob })
+  } catch (error) {
+    if (retry && /receiving end does not exist/i.test(error?.message)) return blobURL(blob, false)
+    throw error
+  }
   if (typeof url !== 'string' || !url.startsWith(`blob:${chrome.runtime.getURL('')}`))
     throw new Error('Invalid download URL')
   return url

@@ -48,6 +48,7 @@ function saveButton(download) {
     event.preventDefault()
     event.stopPropagation()
     if (!event.isTrusted || ['busy', 'started'].includes(button.dataset.state)) return
+    if (button.dataset.state === 'error' && event.detail > 1) return
     clearTimeout(timer)
     setButtonState(button, 'busy')
     try {

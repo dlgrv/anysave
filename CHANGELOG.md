@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.7
+
+- Prefer higher-quality Instagram Story video when the player exposes a preview. Wait for a late Story ID before refreshing an expired link, and avoid saving a previous Highlight when the cover and player disagree.
+- Save the selected Threads or TikTok slide even when carousel data is incomplete or a hidden slide overlaps it. Recognize Pinterest pin URLs with non-ASCII titles and direct MP4 variants in X gallery players.
+- Choose the best unexpired DASH audio track. Stop downloading the other track when one fails.
+- Keep the download button clear of TikTok playback controls and captions that appear after the page loads. Prevent a double-click from resubmitting an unconfirmed download.
+- In Chrome, recover if the temporary document closes just before it receives the next file.
+
 ## 0.6.6
 
 - Look for Instagram Story media in the active player, preserve long numeric IDs and check the displayed item before saving. If necessary, look up the same story page once after a click.

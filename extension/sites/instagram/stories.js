@@ -109,15 +109,18 @@ function selectStory(records, media, owner, id) {
     }
     if (sameID) exact.push(item)
     else if (sameSource || samePhoto) matches.push({ item, id: ids[0] })
-    else if (attached) bound.push(item)
+    else if (attached) bound.push({ item, ids })
   }
   for (const item of records) consider(item, false)
   for (const item of playerRecords(media)) consider(item, true)
   if (exact.length && !conflict) return { items: exact }
   const keys = new Set(matches.map((match) => match.id || match.item))
+  const matchedID = matches[0]?.id
+  if (matchedID && bound.some(({ ids }) => ids.some((value) => value !== matchedID)))
+    conflict = true
   if (conflict || keys.size > 1 || (!matches.length && bound.length > 1))
     return { items: [], ambiguous: true }
-  return { items: matches.length ? matches.map((match) => match.item) : bound }
+  return { items: (matches.length ? matches : bound).map((match) => match.item) }
 }
 
 function extraTarget(media, cache = new WeakMap(), doc = document) {

@@ -78,7 +78,8 @@ function dashTracks(xml) {
     if (attr('mimeType') === 'video/mp4' && track.width && track.height) video.push(track)
     if (attr('mimeType') === 'audio/mp4') audio.push(track)
   }
-  const sound = audio.sort(quality)[0]?.url
+  audio.sort(quality)
+  const sound = audio.find((track) => !expiredMedia(track))?.url ?? audio[0]?.url
   return video.map((track) => ({ ...track, audio: sound }))
 }
 

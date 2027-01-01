@@ -171,6 +171,44 @@ test('Chrome: concurrent blobs share one offscreen document, including after a w
   assert.equal(restarted.contexts.length, 1)
 })
 
+test('Chrome: recover when the last blob expires between getContexts and sendMessage', async () => {
+  const { chrome, send, contexts, downloads } = worker()
+  assert.equal(await send(clip, tiktok), 1)
+  const snapshot = chrome.runtime.getContexts
+  chrome.runtime.getContexts = async () => {
+    const result = await snapshot()
+    contexts.pop()
+    chrome.runtime.getContexts = snapshot
+    return result
+  }
+  const deliver = chrome.runtime.sendMessage
+  chrome.runtime.sendMessage = async (message) => {
+    if (!contexts.length)
+      throw new Error('Could not establish connection. Receiving end does not exist.')
+    return deliver(message)
+  }
+  assert.equal(await send(clip, tiktok), 2)
+  assert.equal(contexts.length, 1)
+  assert.equal(downloads.length, 2)
+})
+
+test('Chrome: retry only a missing offscreen receiver and only once', async () => {
+  for (const [reason, expected] of [
+    ['Could not establish connection. Receiving end does not exist.', 2],
+    ['The message port closed before a response was received.', 1],
+  ]) {
+    const { chrome, send, downloads } = worker()
+    let attempts = 0
+    chrome.runtime.sendMessage = async () => {
+      if (++attempts > expected) return 'blob:chrome-extension://anysave/unexpected'
+      throw new Error(reason)
+    }
+    assert.equal(await send(clip, tiktok), null)
+    assert.equal(attempts, expected)
+    assert.equal(downloads.length, 0)
+  }
+})
+
 test('Chrome: offscreen errors fail closed, then permit a retry', async () => {
   const { chrome, send, downloads } = worker()
   const create = chrome.offscreen.createDocument

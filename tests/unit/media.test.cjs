@@ -60,6 +60,42 @@ test('Meta: expired 1080p DASH video falls back to 720p without a progressive fi
   await assert.rejects(api.bestAvailable(items, 'video'), { code: 'E03' })
 })
 
+test('Meta: DASH pairs video with the best unexpired audio rendition', async () => {
+  const audio = 'https://video.xx.fbcdn.net/audio.mp4'
+  const tracks = [
+    { url: movie, mimeType: 'video/mp4', width: 1920, height: 1080, bandwidth: 2500000 },
+    { url: `${audio}?low&oe=FFFFFFFF`, mimeType: 'audio/mp4', bandwidth: 64000 },
+    { url: `${audio}?high&oe=6000FFFF`, mimeType: 'audio/mp4', bandwidth: 192000 },
+    { url: `${audio}?mid&oe=FFFFFFFF`, mimeType: 'audio/mp4', bandwidth: 128000 },
+  ]
+  const ctx = {
+    URL,
+    DOMParser: class {
+      parseFromString() {
+        const reps = tracks.map((track) => ({
+          getAttribute: (name) => track[name]?.toString() ?? null,
+          parentElement: { getAttribute: () => null },
+          querySelector: (selector) => selector === 'BaseURL' && { textContent: track.url },
+        }))
+        return {
+          querySelector: () => null,
+          querySelectorAll: (selector) => (selector === 'Representation' ? reps : []),
+        }
+      }
+    },
+  }
+  vm.runInNewContext(
+    fs.readFileSync(require.resolve('../../extension/shared/media.js'), 'utf8'),
+    ctx,
+  )
+  const items = [{ video_dash_manifest: '<MPD/>' }]
+  const chosen = await ctx.bestAvailable(items, 'video')
+  assert.equal(chosen.url, movie)
+  assert.equal(chosen.audio, tracks[3].url)
+  for (const track of tracks) track.url = track.url.replace('FFFFFFFF', '6000FFFF')
+  await assert.rejects(ctx.bestAvailable(items, 'video'), { code: 'E03' })
+})
+
 test('compares every matching record instead of accepting an early preview', () => {
   const preview = {
     code: 'A_B',

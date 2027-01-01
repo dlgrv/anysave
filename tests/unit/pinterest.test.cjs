@@ -103,6 +103,22 @@ test('Pinterest: pair the rendered image with its explicit original', async () =
   assert.deepEqual(requests, [{ url: original, code: id, index: 0 }])
 })
 
+test('Pinterest: save the original from a pin with a non-ASCII title in its URL', async () => {
+  const route = new URL(`https://www.pinterest.com/pin/идея-для-дома--${id}/`).pathname
+  const { ctx, media, frame, requests } = pin({ route, data: { images } })
+  assert.equal(ctx.frameFor(media), frame)
+  await ctx.downloadMedia(media)
+  assert.deepEqual(requests, [{ url: original, code: id, index: 0 }])
+})
+
+test('Pinterest: reject encoded path separators and malformed escapes in pin titles', () => {
+  for (const title of ['idea%2Fhome', 'idea%5Chome', 'idea%D0']) {
+    const route = `/pin/${title}--${id}/`
+    const { ctx, media } = pin({ route, data: { images } })
+    assert.equal(ctx.frameFor(media), null)
+  }
+})
+
 test('Pinterest: refuse an unrelated recommendation on an open pin', async () => {
   const { ctx, media, requests } = pin({ data: { images }, src: related })
   assert.equal(ctx.frameFor?.(media), null)

@@ -21,7 +21,7 @@ verify = """
 const nodes=document.querySelectorAll('button.zen-save')
 if(nodes.length!==1)return `count=${nodes.length}`
 const b=nodes[0],r=b.getBoundingClientRect(),f=document.querySelector('video,img').getBoundingClientRect()
-const guards=[...document.querySelectorAll('.guard')].filter(el=>el.checkVisibility({visibilityProperty:true,opacityProperty:true})).map(el=>el.getBoundingClientRect()).filter(p=>p.width&&p.height)
+const guards=[...document.querySelectorAll('.guard')].filter(el=>el.checkVisibility({visibilityProperty:true,opacityProperty:!el.matches('.reserved')})).map(el=>el.getBoundingClientRect()).filter(p=>p.width&&p.height)
 if(arguments[0])return r.width===0?'':`blocked but visible`
 if(r.width!==44||r.height!==44)return `size ${r.width}x${r.height}`
 if(r.left<f.left||r.right>f.right||r.top<f.top||r.bottom>f.bottom)return 'outside media'
@@ -73,6 +73,22 @@ def check(name, change="", blocked=False):
         media, 10, 0
     ).move_to_element(media).perform()
     problem = d.execute_script(verify, blocked)
+    if not problem and not blocked:
+        button = d.find_element("css selector", "button.zen-save")
+        center = d.execute_script(
+            "const r=arguments[0].getBoundingClientRect();return [r.x+22,r.y+22]", button
+        )
+        webdriver.ActionChains(d, duration=65).move_to_element(button).perform()
+        hit = d.execute_async_script(
+            """const [button,center,done]=arguments
+            requestAnimationFrame(()=>requestAnimationFrame(()=>done(
+                button.contains(document.elementFromPoint(...center)) && getComputedStyle(button).opacity==='1'
+            )))""",
+            button,
+            center,
+        )
+        if not hit:
+            problem = "lost pointer on approach"
     if problem:
         errors.append((width, name, problem))
     if width == 768 and name in ["story", "avatar150", "tag", "tiktok", "gallery"]:
@@ -85,6 +101,8 @@ def mount(path, html, tik=False):
     site = "tiktok" if tik else "threads" if "/post/" in path else "instagram"
     if "/status/" in path:
         site = "x"
+    if path.startswith("/pin/"):
+        site = "pinterest"
     d.execute_script(
         """const location={pathname:arguments[0]};document.head.appendChild(document.createElement('style')).textContent=arguments[1];document.body.innerHTML=arguments[2];document.body.dataset.site=arguments[3];"""
         + scripts[site],
@@ -157,6 +175,14 @@ with webdriver.Firefox(service=Service(which("geckodriver")), options=options) a
         )
         check("X player controls")
         check("X playback surface", 'document.querySelectorAll(".guard").forEach(e=>e.remove())')
+        mount(
+            "/pin/123456789/",
+            '<meta property="og:url" content="https://www.pinterest.com/pin/123456789/">'
+            '<meta property="og:video" content="https://v1.pinimg.com/test.mp4">'
+            '<article><video preload="none" src="https://v1.pinimg.com/test.mp4"></video>'
+            '<div role="slider" class="guard bar"></div></article>',
+        )
+        check("pinterest video controls")
         mount(
             "/tester/",
             '<header style="width:150px;height:150px"><img src="data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\'/%3E#-19/"></header>',
@@ -238,6 +264,21 @@ with webdriver.Firefox(service=Service(which("geckodriver")), options=options) a
             True,
         )
         check("tiktok photo clear")
+        mount(
+            "/@test/video/7713192854574746887",
+            '<article role="dialog" data-browser-mode-open="true">'
+            '<div class="frame" data-e2e="browse-video" style="margin:auto;width:180px;height:100%;z-index:0">'
+            "<video></video></div>"
+            '<div class="guard bar reserved" role="slider" style="height:56px;z-index:1"></div>'
+            '<div class="guard caption reserved" data-e2e="browse-video-desc" style="bottom:56px;z-index:1">Caption</div>'
+            "</article>",
+            True,
+        )
+        check("tiktok profile viewer")
+        check(
+            "tiktok viewer with faded controls",
+            """document.querySelectorAll('.guard').forEach(el=>el.style.opacity='0')""",
+        )
         mount("/stories/tester/123/", "<section><video></video></section>")
         check("story clear")
         mount(
@@ -283,6 +324,17 @@ with webdriver.Firefox(service=Service(which("geckodriver")), options=options) a
         ).move_by_offset(0, 230).perform()
         d.execute_script('window.dispatchEvent(new Event("resize"))')
         check("threads controls on hover")
+        mount(
+            "/@test/post/abcd1234",
+            "<style>video:not(:hover) + .bar{opacity:0}</style>"
+            '<section role="dialog"><video></video><div role="slider" class="guard bar" style="height:40px"></div></section>',
+        )
+        check(
+            "threads controls fade under pointer",
+            """document.querySelector('video').addEventListener('pointerleave',()=>{
+                document.querySelector('.bar').style.opacity='0'
+            })""",
+        )
         mount(
             "/p/abcd/",
             "<style>article button.zen-save { --anysave-target:52px; --anysave-inset:10px; --anysave-gap:9px }</style>"

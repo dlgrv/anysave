@@ -11,18 +11,18 @@
           if (props.media?.media_url_https) return { photo: props.media.media_url_https }
           continue
         }
+        const video = props.media?.video_info || props.video || props
+        const variants = Array.isArray(video.variants)
+          ? video.variants.slice(0, 32).map(({ url, bitrate }) => ({ url, bitrate }))
+          : undefined
         if (props.mediaPermalink) {
           return {
             permalink: props.mediaPermalink,
             progressiveSrc: props.progressiveSrc || props.downloadUrl || props.src,
+            variants,
           }
         }
-        const video = props.media?.video_info || props.video || props
-        if (Array.isArray(video.variants)) {
-          return {
-            variants: video.variants.slice(0, 32).map(({ url, bitrate }) => ({ url, bitrate })),
-          }
-        }
+        if (variants) return { variants }
       }
       break
     }

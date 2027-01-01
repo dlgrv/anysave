@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "anysave",
-  "version": "0.6.6",
+  "version": "0.6.7",
   "author": "dlgrv",
   "icons": {
     "16": "assets/anysave.svg",

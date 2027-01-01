@@ -1,8 +1,8 @@
-async function track(url) {
+async function track(url, signal) {
   const response = await fetchTrack(url, {
     credentials: 'omit',
     redirect: 'error',
-    signal: AbortSignal.timeout(120000),
+    signal,
   })
   if (response.status !== 200) {
     const denied = [401, 403].includes(response.status)
@@ -69,11 +69,14 @@ async function download(message, sender) {
   const filename = `${site}-${code}${suffix}.${extension}`
   if (!audio) return save(url, filename, tab)
   if (extension !== 'mp4' || mediaType(audio) !== 'mp4') throw new Error('Invalid tracks')
+  const controller = new AbortController()
   let local
   try {
-    const [videoTrack, audioTrack] = await Promise.all([track(url), track(audio)])
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(120000)])
+    const [videoTrack, audioTrack] = await Promise.all([track(url, signal), track(audio, signal)])
     local = await blobURL(await muxTracks(videoTrack, audioTrack))
   } catch (error) {
+    controller.abort()
     if (mediaType(fallback) !== 'mp4')
       return { error: ['E03', 'E04'].includes(error?.code) ? error.code : 'E05' }
     return save(fallback, filename, tab)

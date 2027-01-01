@@ -22,10 +22,11 @@ function placement(frame, { media, button, layout }, targets) {
     inset = parseFloat(style.getPropertyValue('--anysave-inset')),
     anchor = media,
     extraControls,
+    reserveControls,
     playbackSurface,
     sampleControl,
   } = layout
-  const selectors = extraControls ? `${controls}, ${extraControls}` : controls
+  const selectors = [controls, extraControls, reserveControls].filter(Boolean).join(', ')
   const rect = frame.getBoundingClientRect()
   const bounds = anchor.getBoundingClientRect()
   const origin = rect.left + frame.clientLeft
@@ -69,12 +70,20 @@ function placement(frame, { media, button, layout }, targets) {
     if (
       !box.width ||
       !box.height ||
-      !el.checkVisibility({ visibilityProperty: true, opacityProperty: true })
+      !el.checkVisibility({
+        visibilityProperty: true,
+        opacityProperty: !(reserveControls && el.matches(reserveControls)),
+      })
     )
       continue
     obstacles.push(box)
   }
   let bottom = Math.max(0, base - bounds.bottom) + (native?.vertical ?? inset)
+  if (button.matches('button:hover')) {
+    const previous = parseFloat(button.style.bottom)
+    if (previous > bottom && base - previous - clearance >= Math.max(rect.top, bounds.top))
+      bottom = previous
+  }
   for (const box of obstacles.sort((a, b) => b.top - a.top)) {
     if (box.bottom > base - bottom - clearance && box.top < base - bottom + gap) {
       bottom = Math.ceil(base - box.top) + gap
@@ -209,7 +218,9 @@ new MutationObserver((records) => {
     if (
       buttons.size &&
       [...record.addedNodes, ...record.removedNodes].some(
-        (node) => node.nodeType === Node.ELEMENT_NODE && !node.matches('.zen-save'),
+        (node) =>
+          (node.nodeType === Node.ELEMENT_NODE && !node.matches('.zen-save')) ||
+          (node.nodeType === Node.TEXT_NODE && record.target.matches('span, strong')),
       )
     )
       scheduleUpdate()
@@ -231,7 +242,7 @@ for (const type of ['pointerenter', 'pointerleave']) {
   document.addEventListener(
     type,
     (event) => {
-      if (buttons.has(event.target)) scheduleUpdate()
+      if (buttons.has(event.target) || event.target.matches?.('button.zen-save')) scheduleUpdate()
     },
     true,
   )
